@@ -1,0 +1,184 @@
+"""Reading Excel/CSV files and importing their rows into a database.
+
+The .xlsx reader only uses the standard library (an .xlsx file is a zip of XML files).
+"""
+import csv
+import io
+import re
+import time
+import uuid
+import xml.etree.ElementTree as ET
+import zipfile
+
+from .errors import ApiError
+from .textutil import clamp_level, dup_key, norm_tags
+
+NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+
+
+RNS = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
+
+
+def _col(ref):
+    n = 0
+    for ch in re.match(r"[A-Z]+", ref).group(0):
+        n = n * 26 + ord(ch) - 64
+    return n - 1
+
+
+def read_xlsx(data):
+    z = zipfile.ZipFile(io.BytesIO(data))
+    shared = []
+    if "xl/sharedStrings.xml" in z.namelist():
+        for si in ET.fromstring(z.read("xl/sharedStrings.xml")).iter(NS + "si"):
+            shared.append("".join(t.text or "" for t in si.iter(NS + "t")))
+    wb = ET.fromstring(z.read("xl/workbook.xml"))
+    rels = {r.get("Id"): r.get("Target") for r in ET.fromstring(z.read("xl/_rels/workbook.xml.rels"))}
+    sheets = {}
+    for sh in wb.iter(NS + "sheet"):
+        target = rels.get(sh.get(RNS + "id"), "")
+        path = target.lstrip("/") if target.startswith("/") else "xl/" + target
+        rows = []
+        for row in ET.fromstring(z.read(path)).iter(NS + "row"):
+            cells = {}
+            for c in row.findall(NS + "c"):
+                t, v = c.get("t"), c.find(NS + "v")
+                if t == "s" and v is not None:
+                    val = shared[int(v.text)]
+                elif t == "inlineStr":
+                    val = "".join(x.text or "" for x in c.iter(NS + "t"))
+                elif v is not None:
+                    val = v.text or ""
+                    if t not in ("str", "e", "b"):
+                        try:
+                            f = float(val)
+                            val = str(int(f)) if f.is_integer() else val
+                        except ValueError:
+                            pass
+                else:
+                    val = ""
+                cells[_col(c.get("r"))] = val
+            if cells:
+                rows.append([cells.get(i, "") for i in range(max(cells) + 1)])
+        sheets[sh.get("name")] = rows
+    return sheets
+
+
+def parse_table(filename, data, sheet=None):
+    try:
+        if filename.lower().endswith((".xlsx", ".xlsm")) or data[:2] == b"PK":
+            sheets = read_xlsx(data)
+            names = list(sheets)
+            if not names:
+                raise ValueError("no sheets found")
+            sheet = sheet if sheet in sheets else names[0]
+            rows = sheets[sheet]
+        else:
+            text = data.decode("utf-8-sig", errors="replace")
+            first = text.split("\n", 1)[0]
+            delim = max([",", ";", "\t"], key=first.count)
+            rows = [r for r in csv.reader(io.StringIO(text), delimiter=delim)]
+            names, sheet = ["Text file"], "Text file"
+    except ApiError:
+        raise
+    except Exception as e:
+        raise ApiError(400, "Could not read this file (%s). Use .xlsx or .csv." % e)
+    rows = [[str(c).strip() for c in r] for r in rows if any(str(c).strip() for c in r)]
+    return names, sheet, rows
+
+
+def guess_mapping(rows, has_header=None):
+    hdr = [c.lower() for c in rows[0]] if rows else []
+
+    def find(*keys):
+        for i, h in enumerate(hdr):
+            if any(k in h for k in keys):
+                return i
+        return -1
+
+    m = {"norwegian": find("norw", "norsk", "bokm"), "english": find("engl", "engelsk"),
+         "tags": find("tag", "topic", "categor", "kategori"), "level": find("level", "nivå", "niva")}
+    guessed = m["norwegian"] >= 0 or m["english"] >= 0
+    if has_header is None:
+        has_header = guessed
+    if not guessed:
+        m = {"norwegian": 0, "english": 1 if len(hdr) > 1 else -1, "tags": -1, "level": -1}
+    return m, has_header
+
+
+# ---- uploaded files wait in memory between the preview and the final import
+_UPLOADS = {}
+
+
+def stash(filename, data):
+    token = uuid.uuid4().hex
+    _UPLOADS[token] = {"name": filename, "data": data}
+    while len(_UPLOADS) > 6:
+        _UPLOADS.pop(next(iter(_UPLOADS)))
+    return token
+
+
+def get_upload(token):
+    rec = _UPLOADS.get(token)
+    if not rec:
+        raise ApiError(400, "The upload expired. Please choose the file again.")
+    return rec
+
+
+def build_preview(token, sheet=None, has_header=None):
+    rec = get_upload(token)
+    names, sheet, rows = parse_table(rec["name"], rec["data"], sheet)
+    if not rows:
+        raise ApiError(400, "The file looks empty.")
+    mapping, has_header = guess_mapping(rows, has_header)
+    body = rows[1:] if has_header else rows
+    return {"token": token, "filename": rec["name"], "sheets": names, "sheet": sheet, "has_header": has_header,
+            "mapping": mapping, "ncols": max(len(r) for r in rows), "header": rows[0], "preview": body[:8],
+            "total": len(body)}
+
+
+def run_import(con, body):
+    """Insert the rows of a stashed upload. `body` holds the user's choices from the preview screen."""
+    rec = get_upload(body.get("token"))
+    _, _, rows = parse_table(rec["name"], rec["data"], body.get("sheet"))
+    rows = rows[1:] if body.get("has_header") else rows
+    mapping = body.get("mapping") or {}
+    if int(mapping.get("norwegian", -1)) < 0:
+        raise ApiError(400, "Choose the column that holds the Norwegian sentences.")
+    mode = body.get("duplicates", "skip")  # skip | update | allow
+    extra = norm_tags(body.get("extra_tags", ""))
+    default_level = clamp_level(body.get("default_level", 1))
+
+    def cell(r, i):
+        i = int(i if i is not None else -1)
+        return r[i].strip() if 0 <= i < len(r) else ""
+
+    now, added, updated, skipped, empty = int(time.time()), 0, 0, 0, 0
+    existing = {dup_key(r["norwegian"]): r["id"] for r in con.execute("SELECT id, norwegian FROM sentences")}
+    for r in rows:
+        nor = cell(r, mapping.get("norwegian"))
+        if not nor:
+            empty += 1
+            continue
+        eng = cell(r, mapping.get("english"))
+        tags = norm_tags(cell(r, mapping.get("tags")))
+        if extra:
+            tags = norm_tags(tags + "," + extra)
+        has_level = cell(r, mapping.get("level")) != ""
+        level = clamp_level(cell(r, mapping.get("level")), default_level)
+        key = dup_key(nor)
+        if key in existing and mode != "allow":
+            if mode == "update":
+                con.execute("UPDATE sentences SET english=COALESCE(NULLIF(?,''),english), "
+                            "tags=COALESCE(NULLIF(?,''),tags), level=CASE WHEN ? THEN ? ELSE level END WHERE id=?",
+                            (eng, tags, 1 if has_level else 0, level, existing[key]))
+                updated += 1
+            else:
+                skipped += 1
+            continue
+        cur = con.execute("INSERT INTO sentences(norwegian,english,tags,level,created_at) VALUES(?,?,?,?,?)",
+                          (nor, eng, tags, level, now))
+        existing[key] = cur.lastrowid
+        added += 1
+    total = con.execute("SELECT COUNT(*) FROM sentences").fetchone()[0]
+    return {"added": added, "updated": updated, "skipped": skipped, "empty": empty, "total": total}

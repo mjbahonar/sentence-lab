@@ -1,0 +1,29 @@
+'use strict';
+/* Playing sentences: server audio (Google/Edge) with a browser-voice fallback.
+   Needs: state.js */
+const AU = {
+  el: null, gen: 0,
+  stop() { this.gen++; if (this.el) { this.el.pause(); this.el = null; } if ('speechSynthesis' in window) speechSynthesis.cancel(); $$('.playing').forEach(b => b.classList.remove('playing')); },
+  async play(text, lang, btn) {
+    this.stop(); if (!text) return; btn?.classList.add('playing');
+    const rate = +P.rate || 1, gen = this.gen;
+    try { if (P.engine === 'browser') await this.speak(text, lang, rate); else await this.file(text, lang, rate); }
+    catch { if (gen === this.gen) await this.speak(text, lang, rate); }   // fall back only if nothing else started meanwhile
+    btn?.classList.remove('playing');
+  },
+  file(text, lang, rate) {
+    return new Promise((res, rej) => {
+      const a = new Audio('/api/tts?' + new URLSearchParams({text, lang, engine: P.engine, voice: P.voice}));
+      a.playbackRate = rate; this.el = a; a.onended = a.onpause = () => res(); a.onerror = () => rej(new Error('audio')); a.play().catch(rej);
+    });
+  },
+  speak(text, lang, rate) {
+    return new Promise(res => {
+      if (!('speechSynthesis' in window)) return res();
+      const u = new SpeechSynthesisUtterance(text); u.lang = lang === 'no' ? 'nb-NO' : 'en-GB'; u.rate = rate;
+      const v = speechSynthesis.getVoices().find(v => lang === 'no' ? /^(nb|no|nn)/i.test(v.lang) : /^en/i.test(v.lang)); if (v) u.voice = v;
+      u.onend = u.onerror = () => res(); speechSynthesis.cancel(); speechSynthesis.speak(u);
+    });
+  },
+  prefetch(text, lang) { if (text && P.engine !== 'browser') fetch('/api/tts?' + new URLSearchParams({text, lang, engine: P.engine, voice: P.voice})).catch(() => {}); }
+};

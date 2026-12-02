@@ -1,0 +1,13 @@
+/* Small screens and reduced motion */
+@media (max-width:900px){
+  .app{grid-template-columns:1fr}
+  .side{position:fixed;top:auto;bottom:0;left:0;right:0;height:auto;flex-direction:row;padding:6px 8px;border-right:0;border-top:1px solid var(--line);z-index:30;justify-content:space-around}
+  .brand,.side .foot{display:none}
+  .nav{display:flex;width:100%;justify-content:space-around}
+  .nav a{flex-direction:column;gap:2px;font-size:12px;padding:6px 8px}
+  .main{padding-bottom:96px}
+  .hero{grid-template-columns:1fr}
+  .setup{grid-template-columns:1fr}
+  #toasts{bottom:78px;left:16px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

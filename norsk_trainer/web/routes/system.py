@@ -1,0 +1,21 @@
+from ... import database
+from ...config import DATA_DIR, VERSION
+from ...stats import get_stats
+from ...tts import HAS_EDGE
+from ..router import route
+
+
+@route("GET", r"/api/ping")
+def ping(req):
+    return {"ok": True}
+
+
+@route("GET", r"/api/info")
+def info(req):
+    return {"version": VERSION, "edge": HAS_EDGE, "dbs": database.list_dbs(), "data_dir": str(DATA_DIR)}
+
+
+@route("GET", r"/api/stats")
+def stats(req):
+    with req.session() as con:
+        return get_stats(con)

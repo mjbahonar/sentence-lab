@@ -1,0 +1,156 @@
+# Norsk Trainer
+
+Practise Norwegian sentences in your browser. Import your own Excel list, then train by **listening**, **translating**, **dictation** or **reading**. The app remembers every answer, schedules reviews for you and shows your progress on a dashboard.
+
+Everything runs on your own computer. There is nothing to install except Python.
+
+## Quick start
+
+1. Install **Python 3.8 or newer** from [python.org](https://www.python.org/downloads/).
+2. Unzip this folder and open a terminal in it.
+3. Start the app:
+
+   ```
+   python run.py          (on macOS / Linux you may need: python3 run.py)
+   ```
+
+The program checks that its port is free (it starts at 8765 and uses the next free port if that one is busy), starts a small local server, confirms that it answers, and opens your browser. Press `Ctrl+C` in the terminal to stop it.
+
+**Optional, for nicer voices:** `pip install -r requirements.txt` adds natural Norwegian neural voices. Without it the app uses Google Translate speech, which works well too.
+
+## First steps in the app
+
+1. **Create a database.** A database holds your sentences and your progress. You can have several, for example "A1" and "Work".
+2. **Import your Excel file** (Import page). Check the detected columns, then import. Importing the same file twice is safe, duplicates are skipped.
+3. **Practise.** Pick a mode and which sentences you want, then start.
+
+## Excel / CSV format
+
+The first row can contain column names. These are recognised automatically:
+
+| Column | Recognised names | Notes |
+|---|---|---|
+| Norwegian | Norwegian, Norsk | required |
+| English | English, Engelsk | the translation |
+| Tags | Tags, Topic, Category | separate several with commas, for example `food, past tense` |
+| Level | Level, Nivå | a number from 1 (easiest) to 10 (hardest) |
+
+You can change the column matching on the preview screen, choose another sheet, say what happens with duplicates (skip, update, add again), add an extra tag to everything you import (for example `week-1`) and set a level for rows that have none. CSV and TSV files work too.
+
+## Practice
+
+**Modes**
+
+| Mode | What happens |
+|---|---|
+| Listen | You hear the Norwegian sentence and say or type what it means. |
+| Translate | You read the English and say or type it in Norwegian. |
+| Dictation | You hear the Norwegian and type what you heard. |
+| Read | You read the Norwegian and recall the meaning. |
+| Mixed | A different mode for every sentence. |
+
+**Show answer** reveals the Norwegian text and the English text, each with its own play button. If you typed an answer, the words are compared with the correct sentence and the differences are highlighted. You then mark the sentence **Got it** or **Not yet**. The time of every answer is stored.
+
+**Choosing sentences.** Filter by level range and by topic (any or all of the selected tags), then pick the order:
+
+| Pick by | Meaning |
+|---|---|
+| Smart mix | reviews that are due first, then new sentences |
+| Random | anything that matches the filters |
+| Not tried yet | never practised |
+| Last answer was wrong | most recent attempt was marked wrong |
+| Never correct | tried, but never marked right |
+| Weakest first | lowest accuracy first |
+| Due for review | spaced-repetition reviews that are due now |
+| Wrong recently | marked wrong in the last N days |
+| Correct recently | marked right in the last N days |
+| Not seen for a while | not practised in the last N days |
+| Starred only | your favourites |
+
+Other options: session size, audio speed (0.6x to 1.2x), shuffle, automatic audio, typing box on or off, and asking missed sentences again at the end of the session. A microphone button lets you speak your answer in browsers that support speech recognition (Chrome, Edge).
+
+**Spaced repetition.** Each sentence sits in a box from 0 to 6. A right answer moves it up one box and schedules the next review after 1, 3, 7, 14, 30 and 60 days. A wrong answer moves it down two boxes and brings it back in 10 minutes. Box 5 and higher counts as mastered.
+
+**Keyboard:** `Space` or `Enter` show answer, `1` or `→` got it, `2` or `←` not yet, `R` replay Norwegian, `E` play English, `S` star, `H` hint.
+
+## Library (monitor and bulk actions)
+
+Browse every sentence with its level, accuracy, status (New, Learning, Mastered, Due), last practice time and next review. Search, filter by status, level or topic and sort by any column. Select rows (or "all N matching") and apply a bulk action: set level, add, remove or replace tags, star, make due now, reset progress, generate audio, practise the selection or delete. Click the pencil to edit a sentence and see its full answer history with times.
+
+## Dashboard
+
+Daily goal and streak, accuracy, minutes practised, due reviews, a 30-day activity chart, progress split (new, learning, mastered), results per level and per topic, hardest sentences, recent answers and audio status.
+
+## Audio
+
+* **Google Translate speech** (default): free, needs an internet connection. It uses the same endpoint as the listen button on translate.google.com. It is unofficial, so it may be limited or change; for personal practice it works well.
+* **Edge neural voices** (optional, `pip install edge-tts`): natural Pernille, Iselin and Finn voices.
+* **Browser voices**: work offline, quality depends on your device.
+
+Audio is saved in `norsk_data/audio/`, so each sentence is only downloaded once. Use "Generate audio" on the dashboard to prepare everything in advance. If no server audio is available the app falls back to your browser's voice automatically.
+
+## Your data
+
+Everything is stored in the `norsk_data/` folder next to the program: one `.db` file per database and the audio cache. Back up a database with the **Backup** button on the Settings page (or copy the `.db` file). To keep your data somewhere else, set the environment variable `NORSK_DATA_DIR` to a folder before starting.
+
+Nothing leaves your computer except the text of a sentence when audio is created with Google or Edge, and microphone audio if you use speech recognition (handled by your browser).
+
+## Command line
+
+```
+python run.py                 start and open the browser
+python run.py --port 9000     try port 9000 first
+python run.py --no-browser    do not open the browser
+python -m norsk_trainer       same as run.py
+```
+
+## Project structure
+
+```
+norsk-trainer/
+├── run.py                      start the app
+├── requirements.txt            optional extras
+├── README.md
+├── tests/test_app.py           automated tests
+└── norsk_trainer/
+    ├── config.py               paths and constants
+    ├── errors.py               ApiError
+    ├── textutil.py             tag / level / duplicate-key helpers
+    ├── database.py             SQLite schema, connections, create / rename / delete
+    ├── filters.py              one WHERE builder shared by library, bulk, export, practice
+    ├── sentences.py            list, add, edit, bulk actions, tags, export
+    ├── importer.py             .xlsx / CSV reader (standard library) and import logic
+    ├── practice.py             choosing sentences, spaced repetition
+    ├── stats.py                dashboard numbers
+    ├── tts.py                  speech (Google / Edge), audio cache, background job
+    ├── launcher.py             free-port check, server start, browser opening
+    └── web/
+        ├── router.py           @route decorator, Req, Raw
+        ├── handler.py          HTTP server
+        ├── static_files.py     serves web/static safely
+        ├── routes/             thin API modules: system, databases, sentences,
+        │                       importing, practice, audio
+        └── static/
+            ├── index.html
+            ├── css/            base, components, views, responsive
+            └── js/             util, state, audio, ui, shell, dashboard, practice_setup,
+                                practice_session, library, import, settings, events, main
+```
+
+Rules of the design: route modules only translate HTTP into function calls, all logic lives in the plain modules next to `config.py`, and each browser view is one JavaScript file that registers its own click and change handlers.
+
+## Tests
+
+```
+python -m unittest discover -s tests -v
+```
+
+The tests start the real server on a free port with a temporary data folder, so your databases are not touched.
+
+## Troubleshooting
+
+* **The browser did not open:** open the address printed in the terminal, for example `http://127.0.0.1:8765/`.
+* **Port busy:** nothing to do, the app moves to the next free port and prints it.
+* **No sound:** check your internet connection (Google speech), try Settings → Voice → Browser voices, or press "Test Norwegian".
+* **Æ, ø, å look wrong in Excel after exporting CSV:** the export includes a byte-order mark so Excel opens it correctly; use Data → From Text/CSV if it still does not.
+* **An Excel file is not read:** save it as `.xlsx` (not the old `.xls`) or export it as CSV.

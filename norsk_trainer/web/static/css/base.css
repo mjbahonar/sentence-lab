@@ -1,0 +1,36 @@
+/* Design tokens, reset, page layout */
+:root{
+  --snow:#edf1f4; --paper:#ffffff; --mist:#f4f7f9; --ink:#0e2433; --muted:#5a7080; --line:#d9e3ea;
+  --fjord:#12507f; --fjord-2:#0c3d63; --glacier:#5fa8d3; --tint:#e3eff8;
+  --rorbu:#b8312f; --rorbu-tint:#f9e6e5; --birch:#2e8b6a; --birch-tint:#e1f2ea; --amber:#d9962b; --amber-tint:#fbefd8;
+  --on-fjord:#ffffff;
+  --display:'Bricolage Grotesque','Segoe UI',system-ui,sans-serif;
+  --body:'Atkinson Hyperlegible','Segoe UI',system-ui,-apple-system,Roboto,sans-serif;
+}
+html[data-theme=dark]{
+  --snow:#0a141d; --paper:#112230; --mist:#16293a; --ink:#e8f0f6; --muted:#8ea6b8; --line:#243a4c;
+  --fjord:#6bb7e6; --fjord-2:#9bd0f0; --glacier:#3f86b3; --tint:#16344b;
+  --rorbu:#ef7c78; --rorbu-tint:#3a1f21; --birch:#58c79e; --birch-tint:#16342b; --amber:#efb458; --amber-tint:#3a2e16;
+  --on-fjord:#06202f;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--snow);color:var(--ink);font:16px/1.55 var(--body);-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4{font-family:var(--display);font-weight:700;margin:0;letter-spacing:-.01em;line-height:1.15}
+p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--glacier);outline-offset:2px}
+svg.ic{display:block;flex:none}
+/* layout */
+.app{display:grid;grid-template-columns:224px 1fr;min-height:100vh}
+.side{position:sticky;top:0;height:100vh;padding:22px 14px;border-right:1px solid var(--line);background:var(--paper);display:flex;flex-direction:column;gap:4px}
+.brand{display:flex;align-items:center;gap:10px;padding:2px 10px 18px;font:700 20px var(--display)}
+.nav a{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;color:var(--muted);text-decoration:none;font-weight:700;transition:background .15s,color .15s}
+.nav a:hover{background:var(--mist);color:var(--ink)}
+.nav a.on{background:var(--tint);color:var(--fjord)}
+.side .foot{margin-top:auto;padding:10px;color:var(--muted);font-size:13px}
+.main{padding:24px clamp(16px,3.2vw,44px) 70px;min-width:0;max-width:1320px;width:100%}
+.top{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:22px;flex-wrap:wrap}
+.top h1{font-size:clamp(26px,3.2vw,34px)}
+.dbbar{display:flex;align-items:center;gap:8px}
+.dbbar select{max-width:240px}

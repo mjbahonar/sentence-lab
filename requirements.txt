@@ -1,0 +1,7 @@
+# Norsk Trainer runs on the Python standard library alone (Python 3.8 or newer).
+# Nothing below is required. Install it for nicer Norwegian voices:
+#
+#     pip install -r requirements.txt
+#
+# Natural neural voices (Pernille, Iselin, Finn). Without it the app uses Google Translate speech.
+edge-tts>=6.1
