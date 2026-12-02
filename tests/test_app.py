@@ -195,6 +195,36 @@ class AppTest(unittest.TestCase):
         st, r = self.call("dbs/rename", "POST", {"name": "casey", "new": "Casey"})
         self.assertEqual((st, r["name"]), (200, "Casey"))
 
+    def test_daily_backups_once_per_day_and_pruned(self):
+        import datetime
+        from norsk_trainer import database
+        self.new_db("Safe")
+        base = datetime.date(2026, 1, 1)
+        for i in range(5):
+            database.backup_all(keep=3, today=base + datetime.timedelta(days=i))
+        self.assertEqual(database.backup_all(keep=3, today=base + datetime.timedelta(days=4)), [])  # same day: no new copy
+        files = [b["file"] for b in database.list_backups("Safe")]
+        self.assertEqual(files, ["Safe-2026-01-05.db", "Safe-2026-01-04.db", "Safe-2026-01-03.db"])
+        import sqlite3
+        con = sqlite3.connect(str(config.BACKUP_DIR / "Safe" / files[0]))
+        self.assertGreater(con.execute("SELECT COUNT(*) FROM sentences").fetchone()[0], 0)
+        con.close()
+        info = [d for d in self.call("info")[1]["dbs"] if d["name"] == "Safe"][0]
+        self.assertEqual((info["backups"], info["last_backup"]), (3, "2026-01-05"))
+
+    def test_audio_is_saved_per_voice(self):
+        from norsk_trainer import tts
+        old = tts.HAS_EDGE
+        try:
+            tts.HAS_EDGE = True
+            default = tts.audio_path("Hei", "no")
+            self.assertEqual(default, tts.audio_path("Hei", "no", "auto", "pernille"))   # files from older versions stay valid
+            self.assertNotEqual(default, tts.audio_path("Hei", "no", "auto", "finn"))
+            self.assertNotEqual(default, tts.audio_path("Hei", "no", "google"))
+            self.assertEqual(tts.audio_path("Hi", "en", "auto", "finn"), tts.audio_path("Hi", "en"))  # one English voice
+        finally:
+            tts.HAS_EDGE = old
+
     def test_find_free_port_skips_busy_ports(self):
         s = socket.socket()
         s.bind((config.HOST, 0))

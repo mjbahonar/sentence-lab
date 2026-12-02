@@ -18,4 +18,4 @@ def info(req):
 @route("GET", r"/api/stats")
 def stats(req):
     with req.session() as con:
-        return get_stats(con)
+        return get_stats(con, req.q.get("engine") or "auto", req.q.get("voice") or "pernille")

@@ -17,8 +17,23 @@ except Exception:  # pragma: no cover - depends on the environment
     HAS_EDGE = False
 
 
-def audio_path(text, lang):
-    return AUDIO_DIR / (hashlib.sha1((lang + "|" + text).encode("utf-8")).hexdigest() + ".mp3")
+def sound_id(lang, engine="auto", voice="pernille"):
+    """Which voice a request will be spoken with: "google", "edge-en" or a Norwegian Edge voice name."""
+    if engine == "google" or not HAS_EDGE:
+        return "google"
+    if lang == "en":
+        return "edge-en"
+    return voice if voice in EDGE_VOICES else "pernille"
+
+
+def audio_path(text, lang, engine="auto", voice="pernille"):
+    """Saved file for this text in this voice, so changing the voice does not reuse audio of another voice.
+
+    The default voice keeps the original file name (lang|text), so audio saved by earlier versions stays valid."""
+    sid = sound_id(lang, engine, voice)
+    legacy = sid in ("pernille", "edge-en") or not HAS_EDGE
+    key = lang + "|" + text + ("" if legacy else "|" + sid)
+    return AUDIO_DIR / (hashlib.sha1(key.encode("utf-8")).hexdigest() + ".mp3")
 
 
 def synth_google(text, lang):
@@ -47,7 +62,7 @@ _LOCKS, _LOCKS_GUARD = {}, threading.Lock()
 
 def synth(text, lang, engine="auto", voice="pernille"):
     """Saved audio for (text, lang), created on first use. One request at a time per sentence."""
-    p = audio_path(text, lang)
+    p = audio_path(text, lang, engine, voice)
     with _LOCKS_GUARD:
         lock = _LOCKS.setdefault(p.name, threading.Lock())
     with lock:
@@ -105,19 +120,19 @@ def run_audio_job(items, engine, voice):
     AJOB["running"] = False
 
 
-def audio_flags(d):
+def audio_flags(d, engine="auto", voice="pernille"):
     """Add {"audio": {"no": bool, "en": bool|None}} telling which sentences already have saved audio."""
-    d["audio"] = {"no": audio_path(d["norwegian"], "no").exists(),
-                  "en": audio_path(d["english"], "en").exists() if d["english"] else None}
+    d["audio"] = {"no": audio_path(d["norwegian"], "no", engine, voice).exists(),
+                  "en": audio_path(d["english"], "en", engine, voice).exists() if d["english"] else None}
     return d
 
 
-def plan_items(rows, langs):
+def plan_items(rows, langs, engine="auto", voice="pernille"):
     """Texts that still need audio, as a de-duplicated list of (text, lang)."""
     items, seen = [], set()
     for r in rows:
         for lang, text in (("no", r["norwegian"]), ("en", r["english"])):
-            if lang in langs and text and (lang, text) not in seen and not audio_path(text, lang).exists():
+            if lang in langs and text and (lang, text) not in seen and not audio_path(text, lang, engine, voice).exists():
                 seen.add((lang, text))
                 items.append((text, lang))
     return items

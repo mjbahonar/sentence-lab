@@ -2,6 +2,8 @@
 /* Library view: browse, search, edit and bulk-edit sentences.
    Needs: shell.js, practice_setup.js (beginSession) */
 const L = {q: '', lmin: '', lmax: '', tags: '', status: '', sort: 'id', dir: 'asc', page: 1, size: 25, sel: new Set(), all: false, data: null, stats: null};
+const LSORTS = [['id:asc', 'Oldest first'], ['id:desc', 'Newest first'], ['norwegian:asc', 'Norwegian A–Z'], ['level:asc', 'Level, easy first'], ['level:desc', 'Level, hard first'],
+  ['accuracy:asc', 'Weakest first'], ['accuracy:desc', 'Strongest first'], ['last_at:desc', 'Practised recently'], ['due_at:asc', 'Next review']];
 const libFilter = () => ({q: L.q, lmin: L.lmin, lmax: L.lmax, tags: L.tags, status: L.status});
 async function vLibrary() {
   const [t, st] = await Promise.all([api('tags'), api('stats')]); S.tags = t.tags; L.stats = st;
@@ -11,6 +13,7 @@ async function vLibrary() {
    <div class="toolbar"><div class="grow">${ic('search', 18)}<input class="input" id="lq" data-inp="libq" placeholder="Search Norwegian, English or tags" value="${esc(L.q)}"></div>
      <label class="row" style="gap:6px">Level<select data-chg="lib" data-k="lmin">${lv('min')}</select>–<select data-chg="lib" data-k="lmax">${lv('max')}</select></label>
      <select data-chg="lib" data-k="tags"><option value="">All topics</option>${S.tags.map(x => `<option value="${esc(x.tag)}">${esc(x.tag)} (${x.n})</option>`).join('')}</select>
+     <select class="only-phone" data-chg="libsort" aria-label="Sort by">${LSORTS.map(o => `<option value="${o[0]}" ${L.sort + ':' + L.dir === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>
      <button class="btn primary" data-act="addsent">${ic('plus', 16)} Add sentence</button>
      <a class="btn" id="expcsv" href="#">${ic('download', 16)} Export CSV</a></div><div id="libBody"></div>`;
   $$('[data-chg=lib]').forEach(e => e.value = L[e.dataset.k] ?? '');
@@ -27,7 +30,7 @@ function drawLib() {
   const th = (k, label) => `<th data-act="sort" data-sort="${k}">${label}${L.sort === k ? (L.dir === 'asc' ? ' ▲' : ' ▼') : ''}</th>`;
   const bulk = nSel ? `<div class="bulk"><b>${nSel} selected</b>${!L.all && allOnPage && d.total > rows.length ? `<a data-act="selall">Select all ${d.total} matching</a>` : ''}${L.all ? '<a data-act="selnone">Clear selection</a>' : ''}
     <span style="flex:1"></span>${[['set_level', 'Set level'], ['add_tags', 'Add tag'], ['remove_tags', 'Remove tag'], ['set_tags', 'Replace tags'], ['star', 'Star'], ['unstar', 'Unstar'], ['due_now', 'Make due now'], ['reset_progress', 'Reset progress'], ['audio', 'Make audio'], ['practice', 'Practise these']].map(b => `<button class="btn" data-act="bulk" data-a="${b[0]}">${b[1]}</button>`).join('')}<button class="btn danger" data-act="bulk" data-a="delete">${ic('trash', 15)} Delete</button></div>` : '';
-  $('#libBody').innerHTML = `${bulk}${rows.length ? `<div class="tblwrap"><table class="tbl"><thead><tr><th><input type="checkbox" data-chg="selall" ${allOnPage ? 'checked' : ''} aria-label="Select page"></th>${th('norwegian', 'Norwegian')}${th('english', 'English')}<th>Topics</th>${th('level', 'Level')}${th('accuracy', 'Accuracy')}${th('box', 'Status')}${th('last_at', 'Last practised')}${th('due_at', 'Next review')}<th>Audio</th><th></th></tr></thead><tbody>
+  $('#libBody').innerHTML = `${bulk}${rows.length ? `<div class="tblwrap lib"><table class="tbl"><thead><tr><th><input type="checkbox" data-chg="selall" ${allOnPage ? 'checked' : ''} aria-label="Select page"></th>${th('norwegian', 'Norwegian')}${th('english', 'English')}<th>Topics</th>${th('level', 'Level')}${th('accuracy', 'Accuracy')}${th('box', 'Status')}${th('last_at', 'Last practised')}${th('due_at', 'Next review')}<th>Audio</th><th></th></tr></thead><tbody>
     ${rows.map(r => { const [sc, sl] = statusOf(r), isDue = r.attempts && r.due_at <= Date.now() / 1000; return `<tr class="${L.all || L.sel.has(r.id) ? 'sel' : ''}"><td><input type="checkbox" data-chg="sel" data-id="${r.id}" ${L.all || L.sel.has(r.id) ? 'checked' : ''} aria-label="Select"></td>
       <td class="nor"><div class="row" style="gap:4px;flex-wrap:nowrap"><button class="icon-btn sm" data-play="${esc(r.norwegian)}" data-lang="no" aria-label="Play">${ic('volume', 16)}</button><span>${esc(r.norwegian)}</span></div></td><td class="en">${esc(r.english)}</td>
       <td>${r.tags.map(t => `<span class="chip" style="margin:1px">${esc(t)}</span>`).join('')}</td><td>${lvPill(r.level)}</td>
@@ -83,6 +86,7 @@ Object.assign(ACT, {
 ACT.sort = b => { const k = b.dataset.sort; L.dir = L.sort === k && L.dir === 'asc' ? 'desc' : 'asc'; L.sort = k; loadLib(); };
 INP.libq = el => { L.q = el.value; L.page = 1; L.sel.clear(); L.all = false; loadLib(); };
 Object.assign(CHG, {
+  libsort: el => { [L.sort, L.dir] = el.value.split(':'); L.page = 1; loadLib(); },
   lib: el => { L[el.dataset.k] = el.dataset.k === 'size' ? +el.value : el.value; L.page = 1; L.sel.clear(); L.all = false; loadLib(); },
   sel: el => { const id = +el.dataset.id; el.checked ? L.sel.add(id) : L.sel.delete(id); if (L.all) { L.all = false; L.data.rows.forEach(r => r.id !== id && L.sel.add(r.id)); } drawLib(); },
   selall: el => { L.all = false; L.data.rows.forEach(r => el.checked ? L.sel.add(r.id) : L.sel.delete(r.id)); drawLib(); }

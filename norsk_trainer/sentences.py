@@ -27,7 +27,7 @@ def list_sentences(con, params):
     rows = con.execute("SELECT * FROM sentences%s ORDER BY %s %s, id ASC LIMIT ? OFFSET ?" % (where, sort, direction),
                        args + [size, (page - 1) * size]).fetchall()
     return {"total": total, "page": page, "pages": max(1, -(-total // size)),
-            "rows": [audio_flags(row_dict(r)) for r in rows]}
+            "rows": [audio_flags(row_dict(r), params.get("engine") or "auto", params.get("voice") or "pernille") for r in rows]}
 
 
 def tag_counts(con):

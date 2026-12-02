@@ -87,11 +87,13 @@ Daily goal and streak, accuracy, minutes practised, due reviews, a 30-day activi
 * **Edge neural voices** (optional, `pip install edge-tts`): natural Pernille, Iselin and Finn voices.
 * **Browser voices**: work offline, quality depends on your device.
 
-Audio is saved in `norsk_data/audio/`, so each sentence is only downloaded once. Use "Generate audio" on the dashboard to prepare everything in advance. If no server audio is available the app falls back to your browser's voice automatically.
+Audio is saved in `norsk_data/audio/`, so each sentence is only downloaded once. Audio is saved separately for each voice, so switching voices never plays an old recording. Use "Generate audio" on the dashboard (or "Make audio" in the Library) to prepare everything in advance; after that practice works without internet. If no server audio is available the app falls back to your browser's voice automatically.
+
+The layout adapts to phones (bottom navigation, sentence cards in the Library, finger-sized buttons). By default the app only accepts connections from this computer (`HOST` in `norsk_trainer/config.py`), so a phone cannot reach it unless you change that setting.
 
 ## Your data
 
-Everything is stored in the `norsk_data/` folder next to the program: one `.db` file per database and the audio cache. Back up a database with the **Backup** button on the Settings page (or copy the `.db` file). To keep your data somewhere else, set the environment variable `NORSK_DATA_DIR` to a folder before starting.
+Everything is stored in the `norsk_data/` folder next to the program: one `.db` file per database and the audio cache. Every database is backed up automatically once a day to `norsk_data/backups/<name>/` (the last 14 days are kept; the Settings page shows the latest one). To restore, close the app and copy a backup over the file in `norsk_data/databases/`, renamed to `<name>.db`. You can also download a copy with the **Backup** button on the Settings page. To keep your data somewhere else, set the environment variable `NORSK_DATA_DIR` to a folder before starting.
 
 Nothing leaves your computer except the text of a sentence when audio is created with Google or Edge, and microphone audio if you use speech recognition (handled by your browser).
 

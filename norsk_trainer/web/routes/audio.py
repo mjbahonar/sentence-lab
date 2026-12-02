@@ -24,7 +24,8 @@ def generate(req):
             rows = con.execute("SELECT norwegian, english FROM sentences WHERE id IN (%s)" % ids).fetchall()
         else:
             rows = con.execute("SELECT norwegian, english FROM sentences").fetchall()
-    total = tts.start_job(tts.plan_items(rows, langs), b.get("engine", "auto"), b.get("voice", "pernille"))
+    engine, voice = b.get("engine", "auto"), b.get("voice", "pernille")
+    total = tts.start_job(tts.plan_items(rows, langs, engine, voice), engine, voice)
     return {"total": total}
 
 

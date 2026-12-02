@@ -12,6 +12,8 @@ PROJECT_ROOT = PACKAGE_DIR.parent
 DATA_DIR = Path(os.environ.get("NORSK_DATA_DIR") or PROJECT_ROOT / "norsk_data").resolve()
 DB_DIR = DATA_DIR / "databases"
 AUDIO_DIR = DATA_DIR / "audio"
+BACKUP_DIR = DATA_DIR / "backups"
+BACKUP_KEEP = 14            # daily backups kept per database
 STATIC_DIR = PACKAGE_DIR / "web" / "static"
 
 # Spaced repetition (Leitner boxes): days until the next review for boxes 0..6.

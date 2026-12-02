@@ -7,6 +7,7 @@ import time
 import urllib.request
 import webbrowser
 
+from . import database
 from .config import DATA_DIR, DEFAULT_PORT, HOST, ensure_dirs
 from .tts import HAS_EDGE
 from .web import routes  # noqa: F401  (registers the API routes)
@@ -38,6 +39,15 @@ def wait_until_reachable(url, seconds=4):
     return False
 
 
+def backup_loop():
+    while True:
+        try:
+            database.backup_all()
+        except Exception as e:  # never stop the app because of a backup problem
+            print("Backup failed: %s" % e)
+        time.sleep(3600)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Norsk Trainer - practise Norwegian sentences in your browser")
     ap.add_argument("--port", type=int, default=DEFAULT_PORT, help="first port to try (default %(default)s)")
@@ -50,13 +60,14 @@ def main(argv=None):
         sys.exit("No free port found between %d and %d." % (args.port, args.port + 99))
     print("Port %d is free." % port if port == args.port else "Port %d is busy, using port %d instead." % (args.port, port))
 
+    threading.Thread(target=backup_loop, daemon=True).start()
     httpd = Server((HOST, port), Handler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     url = "http://%s:%d/" % (HOST, port)
     if not wait_until_reachable(url):
         sys.exit("The server did not start correctly.")
     print("Norsk Trainer is running at %s" % url)
-    print("Data folder: %s" % DATA_DIR)
+    print("Data folder: %s (daily backups in its backups folder)" % DATA_DIR)
     print("Voices: %s" % ("Edge neural voices + Google" if HAS_EDGE else "Google Translate (pip install edge-tts for more voices)"))
     print("Press Ctrl+C to stop.")
     if not args.no_browser:

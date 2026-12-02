@@ -7,7 +7,7 @@ from .database import row_dict
 from .tts import audio_path
 
 
-def get_stats(con):
+def get_stats(con, engine="auto", voice="pernille"):
     now = int(time.time())
 
     def one(sql, *a):
@@ -44,8 +44,8 @@ def get_stats(con):
         for t in [x for x in r["tags"].split(",") if x]:
             e = tags.setdefault(t, {"tag": t, "total": 0, "att": 0, "ok": 0, "mastered": 0})
             e["total"] += 1; e["att"] += r["attempts"]; e["ok"] += r["correct"]; e["mastered"] += 1 if r["box"] >= MASTERED_BOX else 0
-        audio_no += audio_path(r["norwegian"], "no").exists()
-        audio_en += bool(r["english"]) and audio_path(r["english"], "en").exists()
+        audio_no += audio_path(r["norwegian"], "no", engine, voice).exists()
+        audio_en += bool(r["english"]) and audio_path(r["english"], "en", engine, voice).exists()
     hardest = [row_dict(r) for r in con.execute(
         "SELECT * FROM sentences WHERE attempts>=2 AND 1.0*correct/attempts<0.75 "
         "ORDER BY 1.0*correct/attempts ASC, attempts DESC LIMIT 6")]

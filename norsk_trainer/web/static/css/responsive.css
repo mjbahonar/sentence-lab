@@ -10,4 +10,63 @@
   .setup{grid-template-columns:1fr}
   #toasts{bottom:78px;left:16px}
 }
+/* Phones */
+.only-phone{display:none}
+@media (max-width:640px){
+  .only-phone{display:block}
+  select,.f{max-width:100%;min-width:0}
+  .main{padding-left:12px;padding-right:12px}
+  .top{margin-bottom:14px}
+  .dbbar{flex:1;justify-content:flex-end;min-width:0}
+  .dbbar select{min-width:0;flex:1}
+  .card{padding:16px}
+  .tbl td,.tbl th{padding:8px 6px}
+  .stats{grid-template-columns:1fr 1fr}
+  .hero{padding:20px}
+  .hero .row .btn{flex:1 1 auto}
+  /* Library: each sentence becomes a card */
+  .tblwrap.lib{border:0;background:none;overflow:visible}
+  .lib thead{display:none}
+  .lib table,.lib tbody{display:block}
+  .lib tbody{display:grid;gap:8px}
+  .lib tr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--paper)}
+  .lib tr.sel{background:var(--tint)}
+  .lib td{border:0!important;padding:0;background:none!important}
+  .lib td:nth-child(1){order:0}
+  .lib td.nor{order:1;flex:1 1 0;min-width:0!important}
+  .lib td.en{order:3;flex:1 0 100%;min-width:0!important;padding-left:30px}
+  .lib td:nth-child(n+4){order:4}
+  .lib td:nth-child(11){order:2}
+  .lib td:nth-child(4){flex:1 0 100%;padding-left:30px}
+  .lib td:nth-child(4):empty{display:none}
+  .lib td:nth-child(5){padding-left:30px}
+  .lib td:nth-child(8),.lib td:nth-child(9){display:none}
+  .lib td:nth-child(10){margin-left:auto}
+  .lib td.nor .row{flex-wrap:nowrap}
+  .bulk{gap:6px}
+  .bulk .btn{flex:1 1 auto}
+  .toolbar>*{flex:1 1 auto}
+  .toolbar .grow{flex-basis:100%}
+  .pager{justify-content:center}
+  /* Settings: database rows wrap */
+  .dbtbl tr{display:flex;flex-wrap:wrap;gap:4px 10px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .dbtbl td{border:0;padding:0}
+  .dbtbl td:last-child{flex:1 0 100%;text-align:left!important;white-space:normal!important;display:flex;flex-wrap:wrap;gap:6px}
+  /* Practice */
+  .pbody{padding:24px 14px 20px;min-height:0;gap:14px}
+  .bigplay{width:96px;height:96px}
+  .grade{flex-wrap:nowrap}
+  .grade .btn{min-width:0;flex:1;padding-left:12px;padding-right:12px}
+  .acts .btn.lg{flex:1 0 100%}
+  .arow .t{font-size:18px}
+  .pbar{gap:10px;padding:10px 12px}
+  .pfoot{padding:10px 12px}
+}
+/* Touch screens: no keyboard, so hide keyboard hints and give buttons room for a finger */
+@media (hover:none) and (pointer:coarse){
+  kbd,.kbd-tip{display:none}
+  .icon-btn{min-width:40px;min-height:40px}
+  .chip{padding-top:6px;padding-bottom:6px}
+  input,select,textarea{font-size:16px}   /* stops iPhone from zooming into a field */
+}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

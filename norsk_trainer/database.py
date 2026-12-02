@@ -1,10 +1,11 @@
 """SQLite access: one file per database inside the data folder."""
+import datetime
 import os
 import re
 import sqlite3
 from contextlib import contextmanager
 
-from .config import DB_DIR
+from .config import BACKUP_DIR, BACKUP_KEEP, DB_DIR
 from .errors import ApiError
 
 SCHEMA = """
@@ -83,7 +84,9 @@ def list_dbs():
         except Exception:
             pass
         st = p.stat()
-        out.append({"name": p.stem, "sentences": n, "practiced": pr, "size": st.st_size, "modified": int(st.st_mtime)})
+        backups = sorted((BACKUP_DIR / p.stem).glob(p.stem + "-????-??-??.db"))
+        out.append({"name": p.stem, "sentences": n, "practiced": pr, "size": st.st_size, "modified": int(st.st_mtime),
+                    "backups": len(backups), "last_backup": backups[-1].stem[-10:] if backups else None})
     return out
 
 
@@ -117,3 +120,39 @@ def row_dict(r):
     d["tags"] = [t for t in (d.get("tags") or "").split(",") if t]
     d["accuracy"] = round(100 * d["correct"] / d["attempts"]) if d["attempts"] else None
     return d
+
+
+def backup_all(keep=BACKUP_KEEP, today=None):
+    """Make today's backup of every database (once per day) and keep the newest `keep` of each.
+
+    Backups go to backups/<name>/<name>-YYYY-MM-DD.db. SQLite's backup API copies a consistent
+    snapshot even while the app is using the database. Returns the names that were backed up."""
+    day = (today or datetime.date.today()).isoformat()
+    made = []
+    for p in DB_DIR.glob("*.db"):
+        folder = BACKUP_DIR / p.stem
+        target = folder / ("%s-%s.db" % (p.stem, day))
+        if target.exists():
+            continue
+        folder.mkdir(parents=True, exist_ok=True)
+        tmp = target.with_suffix(".tmp")
+        try:
+            src, dst = sqlite3.connect(str(p)), sqlite3.connect(str(tmp))
+            try:
+                src.backup(dst)
+            finally:
+                dst.close()
+                src.close()
+            tmp.replace(target)
+            made.append(p.stem)
+        except sqlite3.Error:
+            tmp.unlink(missing_ok=True)   # a damaged database is skipped, the others are still backed up
+            continue
+        for old in sorted(folder.glob(p.stem + "-????-??-??.db"))[:-keep]:
+            old.unlink()
+    return made
+
+
+def list_backups(name):
+    folder = BACKUP_DIR / safe_name(name)
+    return [{"file": f.name, "size": f.stat().st_size} for f in sorted(folder.glob("*.db"), reverse=True)]

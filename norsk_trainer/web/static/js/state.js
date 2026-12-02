@@ -42,7 +42,7 @@ function applyTheme() {
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
 
 async function api(path, {method = 'GET', body, params = {}, raw = false} = {}) {
-  const qs = new URLSearchParams({db: S.db || '', ...params});
+  const qs = new URLSearchParams({db: S.db || '', engine: P.engine === 'browser' ? 'auto' : P.engine, voice: P.voice, ...params});
   const opt = {method};
   if (body !== undefined) { if (raw) opt.body = body; else { opt.headers = {'Content-Type': 'application/json'}; opt.body = JSON.stringify(body); } }
   const r = await fetch(`/api/${path}?${qs}`, opt), t = await r.text();

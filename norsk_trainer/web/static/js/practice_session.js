@@ -13,8 +13,10 @@ function diffHtml(target, typed) {
 }
 const cur = () => SES.queue[SES.i];
 function renderCard() {
-  const s = cur(); const ms = SES.modes.filter(k => s.english || k !== 'translate'); let mode = ms.length ? ms[Math.floor(Math.random() * ms.length)] : 'dictation';
-  Object.assign(SES, {cmode: mode, revealed: false, t0: Date.now(), typed: '', hint: false});
+  const s = cur(), ms = SES.modes.filter(k => s.english || k !== 'translate');
+  /* the mode is drawn once per card, so leaving the page and coming back shows the same question */
+  const mode = SES.modeAt === SES.i && SES.cmode ? SES.cmode : ms.length ? ms[Math.floor(Math.random() * ms.length)] : 'dictation';
+  Object.assign(SES, {cmode: mode, modeAt: SES.i, revealed: false, t0: Date.now(), typed: '', hint: false});
   const total = SES.queue.length, done = SES.results.length, ok = SES.results.filter(r => r.ok).length;
   const play = (t, l, label) => `<button class="btn" data-play="${esc(t)}" data-lang="${l}">${ic('volume', 16)} ${label}</button>`;
   const prompt = {
@@ -48,7 +50,7 @@ function reveal() {
       ${s.english ? `<div class="arow"><span class="tag">EN</span><span class="t en">${esc(s.english)}</span><button class="icon-btn" data-play="${esc(s.english)}" data-lang="en" title="Play English" aria-label="Play English">${ic('volume')}</button></div>` : ''}
       ${s.notes ? `<div class="muted">${esc(s.notes)}</div>` : ''}${typedHtml}</div>
     <div class="grade"><button class="btn bad lg" data-act="grade" data-v="0">${ic('x', 18)} Not yet <kbd>2</kbd></button><button class="btn ok lg ${same ? 'suggest' : ''}" data-act="grade" data-v="1">${ic('check', 18)} Got it <kbd>1</kbd></button></div>
-    <span class="muted">Tip: <kbd>R</kbd> replays the Norwegian, <kbd>E</kbd> plays English</span>`;
+    <span class="muted kbd-tip">Tip: <kbd>R</kbd> replays the Norwegian, <kbd>E</kbd> plays English</span>`;
   if (P.autoAnswer) AU.play(mode === 'listen' && s.english ? s.english : s.norwegian, mode === 'listen' && s.english ? 'en' : 'no');
 }
 async function grade(ok) {
