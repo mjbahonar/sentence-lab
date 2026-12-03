@@ -225,6 +225,81 @@ class AppTest(unittest.TestCase):
         finally:
             tts.HAS_EDGE = old
 
+    def test_anki_deck_export(self):
+        import sqlite3
+        import time as _time
+        from norsk_trainer import anki, tts
+        self.new_db("Deck")
+        rows = self.call("sentences", db="Deck")[1]["rows"]
+        self.assertEqual(len(rows), 3)
+        config.AUDIO_DIR.mkdir(parents=True, exist_ok=True)
+        for r in rows[:2]:     # audio saved for two sentences; the third cannot be made (no network in tests)
+            tts.audio_path(r["norwegian"], "no", "google").write_bytes(b"ID3" + r["norwegian"].encode() + b"\0" * 400)
+
+        def offline(*a, **k):
+            raise RuntimeError("offline")
+        old = tts.synth
+        tts.synth = offline
+        try:
+            bad = self.call("anki/build", "POST", {"name": "X", "deck_id": "1", "types": ["listen"], "ids": [1]}, db="Deck")
+            self.assertEqual(bad[0], 400)
+            st, r = self.call("anki/build", "POST", {"name": "Norsk :: A1", "deck_id": "1733111222333", "types": ["listen", "translate"],
+                                                     "order": "random", "engine": "google", "all_matching": True, "filter": {},
+                                                     "formats": ["apkg", "html"], "subdecks": "level",
+                                                     "footer": "Kilde: [Ordbøkene](https://ordbokene.no)\nwww.example.no."}, db="Deck")
+            self.assertEqual((st, r["total"]), (200, 3))
+            for _ in range(100):
+                s = self.call("anki/status")[1]
+                if not s["running"]:
+                    break
+                _time.sleep(0.05)
+        finally:
+            tts.synth = old
+        self.assertEqual((s["error"], s["notes"], s["cards"], s["audio"], s["filename"]), ("", 3, 5, 2, "Norsk - A1"))
+        self.assertEqual(s["ready"], ["apkg", "html"])
+        self.assertEqual((s["missing"], s["missing_examples"]), (1, [rows[2]["norwegian"]]))   # reported, not silently dropped
+        c = self.call("anki/count", "POST", {"all_matching": True, "filter": {}, "types": ["listen", "translate"], "engine": "google"}, db="Deck")[1]
+        self.assertEqual((c["sentences"], c["cards"], c["missing_no"]), (3, 6, 1))
+        with urllib.request.urlopen(self.base + "/api/anki/file?db=Deck&kind=html") as resp:
+            page = resp.read().decode("utf-8")
+        self.assertIn("Bussen er rask.", page)
+        self.assertEqual(page.count("data:audio/mpeg;base64,"), 2)
+        # the deck is saved with its settings and the exported sentences are remembered
+        decks = self.call("anki/decks", db="Deck")[1]["decks"]
+        self.assertEqual([(d["id"], d["name"], d["items"], d["exports"]) for d in decks], [("1733111222333", "Norsk::A1", 3, 1)])
+        self.assertEqual(decks[0]["settings"]["subdecks"], "level")
+        self.assertEqual(self.call("sentences", db="Deck", anki_deck="1733111222333", anki_in="no")[1]["total"], 0)
+        clash = self.call("anki/decks", "POST", {"name": "norsk::a1", "deck_id": "99", "types": ["read"]}, db="Deck")
+        self.assertEqual(clash[0], 409)
+        pv = self.call("anki/preview", "POST", {"id": rows[0]["id"], "types": ["listen", "read"]}, db="Deck")[1]["html"]
+        self.assertIn("/api/tts?", pv)
+        with urllib.request.urlopen(self.base + "/api/anki/file?db=Deck") as resp:
+            data = resp.read()
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            self.assertEqual(len(json.loads(z.read("media"))), 2)
+            path = Path(_TMP.name) / "check.anki2"
+            path.write_bytes(z.read("collection.anki2"))
+        con = sqlite3.connect(str(path))
+        decks = json.loads(con.execute("SELECT decks FROM col").fetchone()[0])
+        self.assertEqual(decks["1733111222333"]["name"], "Norsk::A1")
+        names = sorted(d["name"] for d in decks.values())
+        self.assertEqual(names, ["Default", "Norsk", "Norsk::A1", "Norsk::A1::Level 1", "Norsk::A1::Level 2", "Norsk::A1::Level 3"])
+        model = json.loads(con.execute("SELECT models FROM col").fetchone()[0])[str(anki.MODEL_ID)]
+        self.assertEqual([t["name"] for t in model["tmpls"]], ["Listen", "Translate", "Dictation", "Read"])
+        ords = sorted(o for (o,) in con.execute("SELECT ord FROM cards"))
+        self.assertEqual(ords, [0, 0, 1, 1, 1])
+        self.assertEqual(sorted(d for (d,) in con.execute("SELECT due FROM cards")), [1, 2, 3, 4, 5])
+        flds = con.execute("SELECT flds FROM notes ORDER BY id").fetchone()[0].split("\x1f")
+        self.assertEqual(len(flds), len(anki.FIELDS))
+        self.assertTrue(flds[2].startswith("[sound:nt-"))
+        self.assertEqual(flds[anki.FIELDS.index("Footer")], 'Kilde: <a href="https://ordbokene.no" target="_blank" rel="noopener">Ordbøkene</a>'
+                         '<br><a href="https://www.example.no" target="_blank" rel="noopener">www.example.no</a>.')
+        self.assertEqual(flds[anki.FIELDS.index("FooterFront")], "")
+        self.assertEqual(anki.footer_html("[x](javascript:alert(1)) <b>"), "[x](javascript:alert(1)) &lt;b&gt;")
+        con.close()
+        self.assertEqual(self.call("anki/decks/1733111222333/delete", "POST", {}, db="Deck")[0], 200)
+        self.assertEqual(self.call("anki/decks", db="Deck")[1]["decks"], [])
+
     def test_find_free_port_skips_busy_ports(self):
         s = socket.socket()
         s.bind((config.HOST, 0))

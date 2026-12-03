@@ -77,6 +77,27 @@ Other options: session size, audio speed (0.6x to 1.2x), shuffle, automatic audi
 
 Browse every sentence with its level, accuracy, status (New, Learning, Mastered, Due), last practice time and next review. Search, filter by status, level or topic and sort by any column. Select rows (or "all N matching") and apply a bulk action: set level, add, remove or replace tags, star, make due now, reset progress, generate audio, practise the selection or delete. Click the pencil to edit a sentence and see its full answer history with times.
 
+## Anki decks
+
+The **Anki** page turns sentences into a ready-to-import Anki deck (`.apkg`) with audio, and/or one HTML page with all cards.
+
+1. **Pick a deck** from the list or press **New deck**. Every deck keeps its name, its number and its settings, so you can come back and add to it later. The list shows how many sentences are in each deck and when it was last exported.
+2. **Pick sentences**: tick one, several or a whole page, or "Select all matching". Filter by search, topic, level, status and **Not in this deck yet**, which makes it easy to export only what is new. From the Library you can also press **Anki deck** (everything matching the filters) or select rows and choose **Anki deck** in the bulk bar.
+3. **Choose card types** (one or more):
+
+| Card type | Front | Back |
+|---|---|---|
+| Listen (main) | Norwegian audio | Norwegian and English text |
+| Translate (main) | English text | Norwegian text and audio |
+| Dictation | Norwegian audio and a typing box | your typing compared with the sentence |
+| Read | Norwegian text | English text and audio |
+
+4. Options: order of new cards (**in order** or **random**), **sub-decks** by topic or by level (for example `Norsk::A1::food`), English audio on the back, and which files to make. **Text at the end of every card**: a note shown under each card (on the back, optionally on the front too), for example a source or a link. Write links as `[text](https://…)`, paste a web address, or use **Insert link**. The **card preview** shows the front and back of every card of a sentence in light or dark.
+5. **Build**. Audio that is not saved yet is downloaded first with your voice setting (each failed file is tried again), then the files download. The list shows which sentences already have audio, the summary says how many files are missing (with **Download now**), and if some audio still cannot be downloaded the result names those sentences and offers **Try again**.
+
+* **Anki deck (.apkg)**: open it with Anki (double-click, or File → Import), AnkiDroid or AnkiMobile. The cards follow Anki's light or dark theme. Anki joins decks by name, so two saved decks cannot share a name. Exporting the same deck again updates its cards instead of adding copies (a deck exported before the footer field existed needs **Merge note types** ticked once in Anki's import window); "Copy as new deck" gives a new number and therefore a separate set of cards.
+* **HTML page**: one file with every card and its audio inside, which works in any browser, even offline. **Study** shows one card at a time (`Space` show / good, `1` again, `2` good, `R` replay); cards marked "again" come back a few cards later and you get a score at the end. **All cards** lists front and back side by side with search and **Print**. Filter by card type, shuffle (`S`) and switch light / dark (`T`).
+
 ## Dashboard
 
 Daily goal and streak, accuracy, minutes practised, due reviews, a 30-day activity chart, progress split (new, learning, mastered), results per level and per topic, hardest sentences, recent answers and audio status.
@@ -113,6 +134,7 @@ norsk-trainer/
 ├── run.py                      start the app
 ├── requirements.txt            optional extras
 ├── README.md
+├── AGENTS.md                   technical guide for coding agents
 ├── tests/test_app.py           automated tests
 └── norsk_trainer/
     ├── config.py               paths and constants
@@ -124,6 +146,8 @@ norsk-trainer/
     ├── importer.py             .xlsx / CSV reader (standard library) and import logic
     ├── practice.py             choosing sentences, spaced repetition
     ├── stats.py                dashboard numbers
+    ├── anki.py                 Anki export: saved decks, card templates and design, .apkg and HTML
+    ├── anki_html.py            the self-contained HTML study page
     ├── tts.py                  speech (Google / Edge), audio cache, background job
     ├── launcher.py             free-port check, server start, browser opening
     └── web/
@@ -131,12 +155,12 @@ norsk-trainer/
         ├── handler.py          HTTP server
         ├── static_files.py     serves web/static safely
         ├── routes/             thin API modules: system, databases, sentences,
-        │                       importing, practice, audio
+        │                       importing, practice, audio, anki
         └── static/
             ├── index.html
             ├── css/            base, components, views, responsive
             └── js/             util, state, audio, ui, shell, dashboard, practice_setup,
-                                practice_session, library, import, settings, events, main
+                                practice_session, library, anki, import, settings, events, main
 ```
 
 Rules of the design: route modules only translate HTTP into function calls, all logic lives in the plain modules next to `config.py`, and each browser view is one JavaScript file that registers its own click and change handlers.

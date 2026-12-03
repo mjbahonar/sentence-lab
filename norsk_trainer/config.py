@@ -2,7 +2,7 @@
 import os
 from pathlib import Path
 
-VERSION = "1.1"
+VERSION = "1.2"
 HOST = "127.0.0.1"          # only this computer can open the app
 DEFAULT_PORT = 8765         # first port to try; the next free one is used if it is busy
 

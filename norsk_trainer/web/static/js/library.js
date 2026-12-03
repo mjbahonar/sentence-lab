@@ -15,6 +15,7 @@ async function vLibrary() {
      <select data-chg="lib" data-k="tags"><option value="">All topics</option>${S.tags.map(x => `<option value="${esc(x.tag)}">${esc(x.tag)} (${x.n})</option>`).join('')}</select>
      <select class="only-phone" data-chg="libsort" aria-label="Sort by">${LSORTS.map(o => `<option value="${o[0]}" ${L.sort + ':' + L.dir === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>
      <button class="btn primary" data-act="addsent">${ic('plus', 16)} Add sentence</button>
+     <button class="btn" data-act="ankiall" title="Make an Anki deck from the sentences shown">${ic('cards', 16)} Anki deck</button>
      <a class="btn" id="expcsv" href="#">${ic('download', 16)} Export CSV</a></div><div id="libBody"></div>`;
   $$('[data-chg=lib]').forEach(e => e.value = L[e.dataset.k] ?? '');
   await loadLib();
@@ -29,7 +30,7 @@ function drawLib() {
   const d = L.data, rows = d.rows, nSel = L.all ? d.total : L.sel.size, allOnPage = rows.length && rows.every(r => L.sel.has(r.id));
   const th = (k, label) => `<th data-act="sort" data-sort="${k}">${label}${L.sort === k ? (L.dir === 'asc' ? ' ▲' : ' ▼') : ''}</th>`;
   const bulk = nSel ? `<div class="bulk"><b>${nSel} selected</b>${!L.all && allOnPage && d.total > rows.length ? `<a data-act="selall">Select all ${d.total} matching</a>` : ''}${L.all ? '<a data-act="selnone">Clear selection</a>' : ''}
-    <span style="flex:1"></span>${[['set_level', 'Set level'], ['add_tags', 'Add tag'], ['remove_tags', 'Remove tag'], ['set_tags', 'Replace tags'], ['star', 'Star'], ['unstar', 'Unstar'], ['due_now', 'Make due now'], ['reset_progress', 'Reset progress'], ['audio', 'Make audio'], ['practice', 'Practise these']].map(b => `<button class="btn" data-act="bulk" data-a="${b[0]}">${b[1]}</button>`).join('')}<button class="btn danger" data-act="bulk" data-a="delete">${ic('trash', 15)} Delete</button></div>` : '';
+    <span style="flex:1"></span>${[['set_level', 'Set level'], ['add_tags', 'Add tag'], ['remove_tags', 'Remove tag'], ['set_tags', 'Replace tags'], ['star', 'Star'], ['unstar', 'Unstar'], ['due_now', 'Make due now'], ['reset_progress', 'Reset progress'], ['audio', 'Make audio'], ['anki', 'Anki deck'], ['practice', 'Practise these']].map(b => `<button class="btn" data-act="bulk" data-a="${b[0]}">${b[1]}</button>`).join('')}<button class="btn danger" data-act="bulk" data-a="delete">${ic('trash', 15)} Delete</button></div>` : '';
   $('#libBody').innerHTML = `${bulk}${rows.length ? `<div class="tblwrap lib"><table class="tbl"><thead><tr><th><input type="checkbox" data-chg="selall" ${allOnPage ? 'checked' : ''} aria-label="Select page"></th>${th('norwegian', 'Norwegian')}${th('english', 'English')}<th>Topics</th>${th('level', 'Level')}${th('accuracy', 'Accuracy')}${th('box', 'Status')}${th('last_at', 'Last practised')}${th('due_at', 'Next review')}<th>Audio</th><th></th></tr></thead><tbody>
     ${rows.map(r => { const [sc, sl] = statusOf(r), isDue = r.attempts && r.due_at <= Date.now() / 1000; return `<tr class="${L.all || L.sel.has(r.id) ? 'sel' : ''}"><td><input type="checkbox" data-chg="sel" data-id="${r.id}" ${L.all || L.sel.has(r.id) ? 'checked' : ''} aria-label="Select"></td>
       <td class="nor"><div class="row" style="gap:4px;flex-wrap:nowrap"><button class="icon-btn sm" data-play="${esc(r.norwegian)}" data-lang="no" aria-label="Play">${ic('volume', 16)}</button><span>${esc(r.norwegian)}</span></div></td><td class="en">${esc(r.english)}</td>
@@ -69,8 +70,10 @@ Object.assign(ACT, {
   star: async b => { const r = L.data.rows.find(x => x.id == b.dataset.id); await api('sentences/' + r.id, {method: 'PUT', body: {starred: !r.starred}}); loadLib(); },
   edit: b => sentenceDialog(L.data.rows.find(x => x.id == b.dataset.id)),
   addsent: () => sentenceDialog(null),
+  ankiall: () => openAnki({all_matching: true, filter: libFilter()}),
   bulk: async b => {
     const a = b.dataset.a, target = L.all ? {all_matching: true, filter: libFilter()} : {ids: [...L.sel]}; let value = null;
+    if (a === 'anki') return openAnki(target);
     if (a === 'set_level') { value = await askLevel(); if (!value) return; }
     if (['add_tags', 'remove_tags', 'set_tags'].includes(a)) { value = await askText({add_tags: 'Add tag', remove_tags: 'Remove tag', set_tags: 'Replace tags'}[a], 'Tags (separate with commas)', '', S.tags.map(t => t.tag)); if (value === null || value === false) return; }
     if (a === 'delete' && !await confirmBox('Delete sentences', 'The selected sentences and their practice history will be deleted for good.', 'Delete', true)) return;

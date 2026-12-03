@@ -34,6 +34,13 @@ def build_where(p):
         w.append("(" + simple[st] + ")")
     elif st == "due":
         w.append("(attempts>0 AND due_at<=?)"); a.append(int(time.time()))
+    if p.get("anki_deck") and p.get("anki_in") in ("yes", "no"):
+        try:
+            deck = int(p["anki_deck"])
+        except ValueError:
+            raise ApiError(400, "Bad deck number")
+        w.append("id %sIN (SELECT sentence_id FROM anki_items WHERE deck_id=?)" % ("" if p["anki_in"] == "yes" else "NOT "))
+        a.append(deck)
     ids = csv_list(p.get("ids"))
     if p.get("ids") is not None and not ids:
         w.append("0")   # an explicit but empty selection matches nothing

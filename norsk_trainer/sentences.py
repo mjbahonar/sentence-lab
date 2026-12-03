@@ -99,6 +99,7 @@ def bulk_action(con, body):
         if action == "delete":
             con.execute("DELETE FROM attempts WHERE sentence_id IN (%s)" % ph, chunk)
             con.execute("DELETE FROM sentences WHERE id IN (%s)" % ph, chunk)
+            con.execute("DELETE FROM anki_items WHERE sentence_id IN (%s)" % ph, chunk)
         elif action == "set_level":
             con.execute("UPDATE sentences SET level=? WHERE id IN (%s)" % ph, [clamp_level(body.get("value"))] + chunk)
         elif action in ("add_tags", "remove_tags", "set_tags"):

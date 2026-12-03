@@ -92,3 +92,28 @@ html[data-theme=dark] .goal .bar>i{background:var(--fjord)}
 .pfoot{display:flex;justify-content:space-between;padding:10px 18px;border-top:1px solid var(--line);color:var(--muted);font-size:14px;flex-wrap:wrap;gap:8px}
 .summary{max-width:760px;margin:0 auto;display:grid;gap:16px}
 .bigpct{font:700 64px var(--display);line-height:1}
+/* Anki view */
+.anki{display:grid;grid-template-columns:minmax(300px,400px) minmax(0,1fr);gap:16px;align-items:start}
+.akcol{display:grid;gap:16px;min-width:0}
+.decklist{display:grid;gap:6px;max-height:300px;overflow:auto}
+.deckitem{display:grid;gap:2px;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--paper);cursor:pointer;color:var(--ink)}
+.deckitem:hover{border-color:var(--glacier)}
+.deckitem.on{border:2px solid var(--fjord);background:var(--tint);padding:9px 11px}
+.deckitem small{color:var(--muted);font-size:13px}
+.flabel{font-weight:700;font-size:14px;color:var(--muted)}
+.ankitypes{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:6px}
+.ankitypes .pill{font-size:11px;padding:1px 8px;margin-left:auto}
+.aksel{gap:14px;font-size:14px;margin-bottom:6px}
+.aktbl td.nor{font-weight:700}
+.aktbl tr.sel td{background:var(--tint)}
+.aktbl tr.pv td:last-child .icon-btn{color:var(--fjord)}
+.akpreview{width:100%;min-height:240px;border:1px solid var(--line);border-radius:12px;background:var(--mist);display:block}
+.buildbar{position:sticky;bottom:12px;z-index:20;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px;padding:12px 16px;border:1px solid var(--line);border-radius:14px;
+  background:color-mix(in srgb,var(--paper) 88%,transparent);backdrop-filter:blur(10px);box-shadow:0 10px 30px -12px rgba(14,36,51,.35)}
+#akSumSub .warn{color:var(--amber);font-weight:700}
+#akSumSub .ok{color:var(--birch);font-weight:700}
+#akSumSub a{color:var(--fjord);font-weight:700}
+.akwarn{display:grid;gap:4px;padding:10px 12px;border-radius:10px;background:var(--amber-tint);border:1px solid var(--amber)}
+#akForm textarea{width:100%;resize:vertical;min-height:70px;font-size:15px}
+@media (max-width:1050px){.anki{grid-template-columns:1fr}}
+@media (max-width:560px){.ankitypes{grid-template-columns:1fr}}

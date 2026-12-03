@@ -36,6 +36,21 @@ CREATE TABLE IF NOT EXISTS attempts(
 );
 CREATE INDEX IF NOT EXISTS ix_att_s ON attempts(sentence_id);
 CREATE INDEX IF NOT EXISTS ix_att_ts ON attempts(ts);
+CREATE TABLE IF NOT EXISTS anki_decks(
+  id INTEGER PRIMARY KEY,          -- the deck number chosen by the user
+  name TEXT NOT NULL,
+  settings TEXT NOT NULL DEFAULT '{}',
+  created_at INTEGER NOT NULL,
+  last_export INTEGER,
+  exports INTEGER NOT NULL DEFAULT 0,
+  last_cards INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS anki_items(
+  deck_id INTEGER NOT NULL,
+  sentence_id INTEGER NOT NULL,
+  exported_at INTEGER NOT NULL,
+  PRIMARY KEY(deck_id, sentence_id)
+);
 """
 
 

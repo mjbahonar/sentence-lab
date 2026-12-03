@@ -14,8 +14,10 @@ document.addEventListener('change', e => {
   const el = e.target.closest('[data-chg]');
   if (el && CHG[el.dataset.chg]) Promise.resolve(CHG[el.dataset.chg](el)).catch(err => toast(err.message, 'bad'));
 });
-document.addEventListener('input', debounce(e => {
+const inpTimers = {};   /* one timer per field, so typing in one field is never lost by input in another */
+document.addEventListener('input', e => {
   const k = e.target.dataset && e.target.dataset.inp;
-  if (k && INP[k]) INP[k](e.target);
-}, 250));
+  if (!k || !INP[k]) return;
+  clearTimeout(inpTimers[k]); inpTimers[k] = setTimeout(() => INP[k](e.target), 250);
+});
 window.addEventListener('hashchange', route);

@@ -33,7 +33,7 @@ if (!Array.isArray(P.cfg.modes) || !P.cfg.modes.length || P.cfg.mode) {
 }
 const savePrefs = () => LS.set('prefs', P);
 const S = {db: LS.get('db', null), dbs: [], view: 'dashboard', info: {}, tags: []};
-const NAV = [['dashboard', 'Dashboard', 'dashboard'], ['practice', 'Practice', 'headphones'], ['library', 'Library', 'database'], ['import', 'Import', 'upload'], ['settings', 'Settings', 'settings']];
+const NAV = [['dashboard', 'Dashboard', 'dashboard'], ['practice', 'Practice', 'headphones'], ['library', 'Library', 'database'], ['anki', 'Anki', 'cards'], ['import', 'Import', 'upload'], ['settings', 'Settings', 'settings']];
 
 function applyTheme() {
   const t = P.theme === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : P.theme;
