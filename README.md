@@ -49,7 +49,10 @@ You can change the column matching on the preview screen, choose another sheet, 
 | Translate | You read the English and say or type it in Norwegian. |
 | Dictation | You hear the Norwegian and type what you heard. |
 | Read | You read the Norwegian and recall the meaning. |
-| Mixed | A different mode for every sentence. |
+| Fill the gap | One word of the Norwegian sentence is missing (with the English as a clue). Type it. Words you marked *To learn* are hidden first. |
+| Word order | The words of the sentence are mixed up. Tap them in the right order (`Backspace` takes the last one back). |
+
+Tick one or more modes; with several ticked, each sentence uses one of them at random. Fill the gap needs at least 2 words, Word order 3 to 16 words; shorter or longer sentences use another ticked mode. **Hint** shows the first letter of the missing word, or the next word in Word order.
 
 **Show answer** reveals the Norwegian text and the English text, each with its own play button. If you typed an answer, the words are compared with the correct sentence and the differences are highlighted. You then mark the sentence **Got it** or **Not yet**. The time of every answer is stored.
 
@@ -82,6 +85,8 @@ Browse every sentence with its level, accuracy, status (New, Learning, Mastered,
 ## Words and dictionary
 
 Norsk Trainer can read the dictionaries saved by [Anki Card Generator](https://github.com/mjbahonar/Anki-Card-Generator) (Lexin, with English and Persian meanings). It only reads them, even while Anki Card Generator is running, and nothing goes online. The first time, open the **Words** page and choose the dictionary folder (the `Cache` folder of Anki Card Generator; when it sits next to this project as `Meaning-Ankidroid/Cache` it is found by itself).
+
+The whole feature can be switched off in **Settings → Dictionary** (or with *turn the dictionary off* at the bottom of the Words page): the Words page disappears and sentences become plain text again.
 
 * **Click any word** of a sentence (in the Library, in the answer during practice, in the session summary) to open its **word card**:
   * the base word, its word class and gender (`en`/`ei`/`et`), pronunciation and the recorded voice;

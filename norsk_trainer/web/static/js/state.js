@@ -6,7 +6,9 @@ const MODES = {
   listen:    {name: 'Listen',    sub: 'Hear the Norwegian, then say what it means', icon: 'headphones'},
   translate: {name: 'Translate', sub: 'Read the English, then say it in Norwegian', icon: 'edit'},
   dictation: {name: 'Dictation', sub: 'Hear the Norwegian and type what you heard', icon: 'mic'},
-  read:      {name: 'Read',      sub: 'Read the Norwegian and recall the meaning', icon: 'eye'}
+  read:      {name: 'Read',      sub: 'Read the Norwegian and recall the meaning', icon: 'eye'},
+  cloze:     {name: 'Fill the gap', sub: 'One word is missing: type it', icon: 'gap'},
+  order:     {name: 'Word order', sub: 'Put the mixed-up words in the right order', icon: 'shuffle'}
 };
 const MODE_KEYS = Object.keys(MODES);
 const STRATS = [
@@ -22,7 +24,7 @@ const STRATS = [
   ['stale', 'Not seen for a while', 'Not practised in the last days.'],
   ['starred', 'Starred only', 'Your favourites.']
 ];
-const DEF = {theme: 'auto', engine: 'auto', voice: 'pernille', rate: 1, autoplay: true, autoAnswer: true, goal: 20, requeue: true, typeAnswer: true, fa: false,
+const DEF = {theme: 'auto', engine: 'auto', voice: 'pernille', rate: 1, autoplay: true, autoAnswer: true, goal: 20, requeue: true, typeAnswer: true, fa: false, dict: true,
   cfg: {modes: ['listen'], lmin: 1, lmax: 10, tags: [], tag_mode: 'any', strategy: 'smart', days: 7, count: 20, shuffle: true}};
 const P = Object.assign({}, DEF, LS.get('prefs', {}));
 P.cfg = Object.assign({}, DEF.cfg, P.cfg || {});

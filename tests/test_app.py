@@ -202,6 +202,11 @@ class AppTest(unittest.TestCase):
         self.assertEqual(len(self.call(f"sentences/{b}/history", db="Prac")[1]["history"]), 1)
         stats = self.call("stats", db="Prac")[1]
         self.assertEqual((stats["attempts"], stats["correct"], stats["today"]), (2, 1, 2))
+        c = queue["rows"][2]["id"]                     # Fill the gap and Word order are recorded like any mode
+        self.call("attempt", "POST", {"id": c, "correct": True, "mode": "cloze", "ms": 3000, "answer": "bil"}, db="Prac")
+        self.call("attempt", "POST", {"id": c, "correct": False, "mode": "order", "ms": 4000, "answer": "har jeg en bil"}, db="Prac")
+        by_mode = {m["mode"]: (m["n"], m["ok"]) for m in self.call("stats", db="Prac")[1]["by_mode"]}
+        self.assertEqual((by_mode["cloze"], by_mode["order"]), ((1, 1), (1, 0)))
 
     def test_bulk_actions(self):
         self.new_db("Bulk")

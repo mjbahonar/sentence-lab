@@ -6,6 +6,8 @@ async function vSettings() {
   const sel = (k, opts) => `<select data-chg="pref" data-k="${k}">${opts.map(o => `<option value="${o[0]}" ${String(P[k]) === String(o[0]) ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>`;
   $('#view').innerHTML = `<div class="grid2" style="margin-top:0">
    <div class="card"><h3>Appearance</h3><div class="seg">${[['auto', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']].map(t => `<button class="${P.theme === t[0] ? 'on' : ''}" data-act="theme" data-v="${t[0]}">${t[1]}</button>`).join('')}</div>
+     <h3 style="margin-top:22px">Dictionary</h3><label class="switch"><input type="checkbox" data-chg="dicttoggle" ${P.dict ? 'checked' : ''}> Use the dictionary (Words page, click words to look them up)</label>
+     <p class="hint muted" style="margin-top:4px">Reads the dictionaries of Anki Card Generator. When it is off, the Words page is hidden and words in sentences are plain text.</p>
      <h3 style="margin-top:22px">Daily goal</h3><label class="f">Answers per day<input class="input" type="number" min="1" max="500" value="${P.goal}" data-chg="pref" data-k="goal" data-num="1" style="max-width:140px"></label></div>
    <div class="card"><h3>Voice</h3><div class="fgrid">
      <label class="f">Speech engine<span class="hint">Google Translate is free and needs internet. Browser voices work offline but vary by device.</span>${sel('engine', [['auto', S.info.edge ? 'Automatic (neural voices, then Google)' : 'Automatic (Google Translate)'], ['google', 'Google Translate'], ['browser', 'Browser voices']])}</label>

@@ -23,7 +23,7 @@ async function vDashboard() {
   const msg = d.due ? `${d.due} sentence${d.due > 1 ? 's are' : ' is'} ready for review and ${d.new} still new.` : `${d.new} sentence${d.new === 1 ? ' is' : 's are'} still new. Nothing is due right now.`;
   const lvRows = d.by_level.map(l => `<tr><td>${lvPill(l.level)}</td><td>${l.practiced}/${l.total}</td><td style="width:45%"><div class="bar"><i style="width:${pct(l.ok, l.att)}%;background:${lvColor(l.level)}"></i></div></td><td>${l.att ? pct(l.ok, l.att) + '%' : '–'}</td></tr>`).join('');
   const tagRows = d.tags.slice(0, 12).map(t => `<tr><td><span class="chip">${esc(t.tag)}</span></td><td>${t.mastered}/${t.total}</td><td style="width:34%"><div class="bar ok"><i style="width:${pct(t.ok, t.att)}%"></i></div></td><td>${t.att ? pct(t.ok, t.att) + '%' : '–'}</td><td><button class="btn sm ghost" data-act="tagpractice" data-tag="${esc(t.tag)}">Practise</button></td></tr>`).join('');
-  const modeNames = {listen: 'Listen', translate: 'Translate', dictation: 'Dictation', read: 'Read'};
+  const modeNames = Object.fromEntries(MODE_KEYS.map(k => [k, MODES[k].name]));
   $('#view').innerHTML = `
   <section class="card hero"><div><h2>${greet}!</h2><p>${msg}${d.streak ? ` You are on a ${d.streak}-day streak.` : ''}</p>
     <div class="row"><button class="btn primary lg" data-act="quick" data-s="smart">${ic('play', 18)} Start practising</button>${d.due ? `<button class="btn lg" data-act="quick" data-s="due">Review ${d.due} due</button>` : ''}${d.missed ? `<button class="btn lg" data-act="quick" data-s="missed">Redo ${d.missed} missed</button>` : ''}</div></div>

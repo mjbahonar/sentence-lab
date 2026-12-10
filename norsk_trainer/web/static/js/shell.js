@@ -4,7 +4,7 @@
 const flag = '<svg viewBox="0 0 22 16" width="32" height="23" aria-hidden="true"><rect width="22" height="16" rx="2.5" fill="#ba0c2f"/><path d="M0 8h22M8 0v16" stroke="#fff" stroke-width="4"/><path d="M0 8h22M8 0v16" stroke="#00205b" stroke-width="2"/></svg>';
 function renderShell() {
   $('#app').innerHTML = `<div class="app"><aside class="side"><div class="brand">${flag}Norsk Trainer</div>
-    <nav class="nav">${NAV.map(n => `<a href="#/${n[0]}" data-v="${n[0]}">${ic(n[2])}<span>${n[1]}</span></a>`).join('')}</nav>
+    <nav class="nav">${NAV.filter(n => n[0] !== 'words' || P.dict).map(n => `<a href="#/${n[0]}" data-v="${n[0]}">${ic(n[2])}<span>${n[1]}</span></a>`).join('')}</nav>
     <div class="foot">v${esc(S.info.version || '')}</div></aside>
     <main class="main"><div class="top"><h1 id="ptitle"></h1><div class="dbbar">${dbPicker()}</div></div><div id="view"></div></main></div>`;
 }

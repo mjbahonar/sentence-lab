@@ -39,7 +39,7 @@ const updateCount = debounce(async () => {
 }, 150);
 function beginSession(rows, modes) {
   SES = {queue: rows.slice(), i: 0, results: [], startedAt: Date.now(), requeued: new Set(), revealed: false, done: false, modes: modes || P.cfg.modes.slice(), busy: false};
-  AU.prefetch(rows[0]?.norwegian, 'no'); AU.prefetch(rows[1]?.norwegian, 'no'); go('practice');
+  AU.prefetch(rows[0]?.norwegian, 'no'); AU.prefetch(rows[1]?.norwegian, 'no'); prefetchMarks(rows.map(r => r.norwegian)); go('practice');
 }
 
 

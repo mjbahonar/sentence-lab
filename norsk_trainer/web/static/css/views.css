@@ -215,3 +215,21 @@ html[data-theme=dark] .wst.on{color:#0a141d}
 @media (max-width:640px){.wtbl .wcls,.wtbl .wn{display:none} .wc-word{font-size:28px}}
 .modal div.f{display:grid;gap:6px;font-weight:700;font-size:14px;color:var(--muted)}
 .modal div.f .switch{font-weight:400;color:var(--ink)}
+/* Fill the gap and Word order */
+.q-text.cloze{max-width:30ch;line-height:1.5}
+.gap{display:inline-block;margin:0 4px;padding:0 6px;border:0;border-bottom:3px solid var(--fjord);border-radius:6px 6px 0 0;background:var(--tint);color:var(--fjord);font:inherit;text-align:center;outline:none;vertical-align:baseline}
+.gap:focus{background:var(--mist);border-bottom-color:var(--amber)}
+.q-en{color:var(--muted);font-size:17px;max-width:46ch}
+.q-en.big{font:700 clamp(21px,3.4vw,28px)/1.3 var(--display);color:var(--ink)}
+.oline{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;min-height:62px;width:min(100%,640px);padding:10px;border-radius:14px;border:2px dashed var(--line);background:var(--mist)}
+.oline .muted{font-size:14px}
+.obank{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;min-height:46px;width:min(100%,640px)}
+.otile{padding:9px 15px;border-radius:12px;border:1.5px solid var(--line);border-bottom-width:3px;background:var(--paper);font:700 18px var(--body);color:var(--ink);cursor:pointer;transition:transform .08s,border-color .15s}
+.otile:hover{border-color:var(--glacier);transform:translateY(-1px)}
+.oline .otile{background:var(--tint);border-color:var(--glacier);color:var(--fjord)}
+.oend{font:700 20px var(--body);color:var(--muted);margin-left:-4px}
+.gap.ok{color:var(--birch);border-bottom-color:var(--birch);background:var(--birch-tint)}
+.gap.bad{color:var(--rorbu);border-bottom-color:var(--rorbu);background:var(--rorbu-tint);text-decoration:line-through}
+.obank:empty{display:none}
+.oline.ok{border-color:var(--birch);background:var(--birch-tint)}
+.oline.bad{border-color:var(--rorbu);background:var(--rorbu-tint)}

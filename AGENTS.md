@@ -112,13 +112,14 @@ tests/test_app.py  end-to-end API tests against a real server
 * Unknown words: `split_compound` tries head + tail (with linking *s*/*e* and the three-equal-letters rule); words always capitalised and seen inside a sentence are names. Names do not count as new words; a compound counts as known when all its parts are.
 * `words.analysis(con)` maps every word of every sentence to a unit (`w:` headword, `c:` compound, `n:` name, `u:` unknown); `vocab`, `iplus` (sentences with N new words) and `missing_text` are built on it. `dictionary.analyse` only parses the first meaning per headword and parsed entries are cached in memory (`CACHE_SIZE`).
 * The word deck uses its own note type `WORDS_MODEL_ID = 1733000000002` ("Norsk Trainer Words"). **`WORD_FIELDS` follows the same rule as `FIELDS`: only append.** Deck id = hash of the deck name; note GUID = `"ntw" + sha1(deck id | headword key)`.
-* Frontend (`js/words.js`): `nwords(text)` renders a sentence with every word as `<span class="wd" data-act="word">`, `markWords(root)` colours words to learn (cached per database in `W.marks`), `openWord(word)` shows the word card in a modal (nested look-ups keep a Back stack). The Persian switch is the preference `P.fa`.
+* Frontend (`js/words.js`): `nwords(text)` renders a sentence with every word as `<span class="wd" data-act="word">`, `markWords(root)` colours words to learn (cached per database in `W.marks`), `openWord(word)` shows the word card in a modal (nested look-ups keep a Back stack). The Persian switch is the preference `P.fa`; the whole feature is switched by `P.dict` (default on, `setDict` in words.js): when off, `nwords` returns plain escaped text, `markWords`/`prefetchMarks` do nothing, `NAV` hides Words and `vWords` shows a turn-on card.
 
 ## Frontend (`web/static/js`)
 
 Load order (from `index.html`): `util, state, audio, ui, shell, dashboard, practice_setup, practice_session, library, anki, words, import, settings, events, main`.
 
 * `util.js`: `$`, `$$`, `esc` (always escape user text in templates), `LS` (localStorage, keys prefixed `nt_`), formatting helpers, the `ICONS` set and `ic(name, size)`, and the three handler registries `ACT`, `CHG`, `INP`.
+* Practice modes are `MODES` in `state.js`; the server stores the mode name as text, so a new mode needs no backend change. `practice_session.js::modeFits` says which modes suit a sentence (Fill the gap >= 2 words, Word order 3-16 words); the gap word (`SES.gap`, `clozePick` prefers My words *to learn*, marks prefetched by `prefetchMarks` in `beginSession`) and the tiles (`SES.order`) are drawn once per card, like the mode.
 * `state.js`: modes, preferences `P` (saved), app state `S` (`S.db` = current database, `S.view`), `NAV`, `api(path, {method, body, params})` which always adds `db`, `engine` and `voice` to the query.
 * `events.js`: one delegated listener per event type:
   * `data-act="name"` on a clickable element -> `ACT.name(el, event)`

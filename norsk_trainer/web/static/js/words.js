@@ -9,6 +9,7 @@ const dsound = (f, e, n) => '/api/dict/sound?' + new URLSearchParams({f, e, n});
 
 /* ---------- clickable words ---------- */
 function nwords(text) {
+  if (!P.dict) return esc(text);
   text = String(text || ''); let out = '', pos = 0;
   for (const m of text.matchAll(WRE)) {
     out += esc(text.slice(pos, m.index)) + `<span class="wd" data-act="word" data-w="${esc(m[0])}">${esc(m[0])}</span>`;
@@ -18,6 +19,7 @@ function nwords(text) {
 }
 /* colour the words in `root` that are in My words (to learn = amber) */
 async function markWords(root = document) {
+  if (!P.dict) return;
   if (W.marksDb !== S.db) { W.marks.clear(); W.marksDb = S.db; }
   const els = $$('.wd', root); if (!els.length || !S.db) return;
   const want = [...new Set(els.map(e => wnorm(e.dataset.w)).filter(f => !W.marks.has(f)))];
@@ -26,6 +28,16 @@ async function markWords(root = document) {
     catch { return; }
   }
   els.forEach(e => { const st = W.marks.get(wnorm(e.dataset.w)); e.classList.toggle('wl-learning', st === 'learning'); e.classList.toggle('wl-known', st === 'known'); });
+}
+/* load the marks of many sentences at once (Fill the gap hides words "to learn" first) */
+async function prefetchMarks(texts) {
+  if (!P.dict) return;
+  if (W.marksDb !== S.db) { W.marks.clear(); W.marksDb = S.db; }
+  const want = [...new Set(texts.flatMap(t => [...String(t || '').matchAll(WRE)].map(m => wnorm(m[0]))))].filter(f => !W.marks.has(f));
+  for (let i = 0; i < want.length; i += 2000) {
+    const part = want.slice(i, i + 2000);
+    try { const r = await api('words/marks', {method: 'POST', body: {forms: part}}); part.forEach(f => W.marks.set(f, r.marks[f] || '')); } catch { return; }
+  }
 }
 const highlight = (text, forms) => { text = String(text || ''); let out = '', pos = 0;
   for (const m of text.matchAll(WRE)) { out += esc(text.slice(pos, m.index)) + (forms.has(wnorm(m[0])) ? `<mark>${esc(m[0])}</mark>` : esc(m[0])); pos = m.index + m[0].length; }
@@ -95,6 +107,9 @@ document.addEventListener('click', e => {
 
 /* ---------- Words view ---------- */
 async function vWords() {
+  if (!P.dict) return $('#view').innerHTML = `<div class="card wsetup"><div class="wc-ic">${ic('book', 30)}</div><h3>The dictionary is turned off</h3>
+    <p class="muted">Turn it on to click words in your sentences, keep a list of the words you know and practise sentences with one new word. You can turn it off again in Settings.</p>
+    <div class="row"><button class="btn primary" data-act="dicton">${ic('check', 16)} Turn the dictionary on</button></div></div>`;
   W.status = await api('dict/status');
   if (!W.status.ok) return drawSetup();
   $('#view').innerHTML = '<div id="wtop"><div class="loading"><div class="spin"></div></div></div>';
@@ -137,7 +152,7 @@ function drawWords(keep) {
         <div class="seg" id="wtabs">${WTABS.map(t => `<button class="${W.tab === t[0] ? 'on' : ''}" data-act="wtab" data-v="${t[0]}">${t[1]}</button>`).join('')}</div>
         <span class="wfa">${faBtn()}</span><button class="btn" data-act="wanki">${ic('cards', 16)} Anki deck</button></div>
       <div id="wlist"></div>
-      <p class="muted wdictline">${ic('book', 15)} Dictionary: ${W.status.files.map(f => `${esc(f.name)} (${(f.words || 0).toLocaleString()} words)`).join(', ')} · <a href="#" data-act="wchange">change folder</a></p>`;
+      <p class="muted wdictline">${ic('book', 15)} Dictionary: ${W.status.files.map(f => `${esc(f.name)} (${(f.words || 0).toLocaleString()} words)`).join(', ')} · <a href="#" data-act="wchange">change folder</a> · <a href="#" data-act="dictoff">turn the dictionary off</a></p>`;
   } else $('#wtop').innerHTML = top;
   drawWordList();
 }
@@ -231,8 +246,17 @@ Object.assign(ACT, {
   wiplus: async b => { const r = await api('words/iplus', {method: 'POST', body: {max_new: +b.dataset.n}});
     if (!r.ids.length) return toast('No sentences match yet.');
     const q = await api('practice/queue', {method: 'POST', body: {ids: r.ids, strategy: 'random', count: P.cfg.count || 0}}); beginSession(q.rows); },
-  wanki: () => wordsDeckDialog()
+  wanki: () => wordsDeckDialog(),
+  dicton: () => setDict(true),
+  dictoff: () => setDict(false)
 });
+/* the whole dictionary feature (Words page, clickable words, marks) can be switched off */
+function setDict(on) {
+  P.dict = !!on; savePrefs(); W.marks.clear(); W.card = null;
+  renderShell(); toast(on ? 'Dictionary turned on' : 'Dictionary turned off. Turn it on again in Settings.', 'ok');
+  if (!on && S.view === 'words') go('dashboard'); else route();
+}
+CHG.dicttoggle = el => setDict(el.checked);
 INP.wq = el => { W.q = el.value; W.more = 150; drawWordList(); };
 /* the word card belongs to the page it was opened on */
 window.addEventListener('hashchange', () => { const c = $('#wcard'); if (c) { c.closest('.overlay')?.remove(); W.card = null; W.back = []; AU.stop(); } });
