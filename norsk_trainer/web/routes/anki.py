@@ -23,9 +23,10 @@ def decks(req):
 
 @route("POST", r"/api/anki/decks")
 def save(req):
-    opts = anki.parse_options(req.json(), req.q.get("db"))
+    b = req.json()
+    opts = anki.parse_options(b, req.q.get("db"))
     with req.session() as con:
-        return anki.save_deck(con, opts)
+        return anki.save_deck(con, opts, create=bool(b.get("create")))
 
 
 @route("POST", r"/api/anki/decks/(\d+)/delete")

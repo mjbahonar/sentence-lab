@@ -73,7 +73,9 @@ TEMPLATES = {
                + EN_BLOCK + _meta())),
 }
 
-FOOT = '{{#Footer}}<div class="foot">{{Footer}}</div>{{/Footer}}'
+INFO_ICON = ('<svg class="foot-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/>'
+             '<line x1="12" y1="11" x2="12" y2="16.5"/><circle cx="12" cy="7.6" r=".6"/></svg>')
+FOOT = '{{#Footer}}<div class="foot">%s<div class="foot-tx">{{Footer}}</div></div>{{/Footer}}' % INFO_ICON
 TEMPLATES = {k: (f[:-len("</div>")] + "{{#FooterFront}}" + FOOT + "{{/FooterFront}}</div>", b[:-len("</div>")] + FOOT + "</div>")
              for k, (f, b) in TEMPLATES.items()}
 
@@ -135,9 +137,18 @@ code#typeans,code.typeans{display:block; padding:14px 16px; border-radius:16px; 
 .meta:empty{display:none}
 .meta span{padding:3px 11px; border-radius:99px; background:var(--soft); color:var(--muted); font-size:12.5px}
 .notes{margin-top:12px; font-size:14px; color:var(--muted); font-style:italic}
-.foot{margin-top:20px; padding-top:14px; border-top:1px dashed var(--line); font-size:13.5px; line-height:1.55; color:var(--muted)}
-.foot a{color:var(--tone); font-weight:600; text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:3px; word-break:break-word}
-.foot a:hover{text-decoration-thickness:2px}
+.foot{display:flex; align-items:flex-start; gap:11px; width:fit-content; max-width:100%; box-sizing:border-box; margin:24px auto 0;
+  padding:12px 16px 12px 13px; border-radius:16px; text-align:left; font-size:14px; line-height:1.65; color:var(--ink);
+  background:linear-gradient(135deg,color-mix(in srgb,var(--tone) 10%,var(--panel)),color-mix(in srgb,var(--tone) 4%,var(--panel)));
+  border:1px solid color-mix(in srgb,var(--tone) 22%,var(--line))}
+.foot-ic{flex:none; width:20px; height:20px; margin-top:2px; fill:none; stroke:var(--tone); stroke-width:2; stroke-linecap:round}
+.foot-ic circle:last-child{fill:var(--tone)}
+.foot-tx{min-width:0; overflow-wrap:break-word}
+.foot a{display:inline; padding:1px 8px; border-radius:99px; font-weight:600; line-height:1.9;
+  -webkit-box-decoration-break:clone; box-decoration-break:clone;
+  color:var(--tone); text-decoration:none; background:color-mix(in srgb,var(--tone) 13%,transparent); transition:background .15s}
+.foot a::after{content:"\\00a0\\2197"; font-size:.85em; opacity:.8}
+.foot a:hover{background:color-mix(in srgb,var(--tone) 22%,transparent)}
 @media (max-width:480px){.card{font-size:17px} .nt{border-radius:22px} .stage .replay-button svg{width:80px; height:80px}}
 """.strip()
 
@@ -226,11 +237,14 @@ def list_decks(con):
     return {"decks": out}
 
 
-def save_deck(con, opts):
+def save_deck(con, opts, create=False):
+    """Create or update a saved deck. With create=True an existing deck number is refused instead of overwritten."""
+    if create and con.execute("SELECT 1 FROM anki_decks WHERE id=?", (opts["deck_id"],)).fetchone():
+        raise ApiError(409, "A deck with the number %s already exists. Choose another number." % opts["deck_id"])
     clash = con.execute("SELECT id FROM anki_decks WHERE lower(name)=lower(?) AND id<>?", (opts["name"], opts["deck_id"])).fetchone()
     if clash:
-        raise ApiError(409, "Another saved deck is already called '%s'. Anki joins decks with the same name, "
-                            "so choose that deck or another name." % opts["name"])
+        raise ApiError(409, "Another deck is already called “%s”. Anki joins decks with the same name, "
+                            "so choose another name." % opts["name"])
     con.execute("INSERT INTO anki_decks(id,name,settings,created_at) VALUES(?,?,?,?) "
                 "ON CONFLICT(id) DO UPDATE SET name=excluded.name, settings=excluded.settings",
                 (opts["deck_id"], opts["name"], json.dumps(settings_of(opts)), int(time.time())))
@@ -298,7 +312,7 @@ def footer_html(text):
             url = m.group(3)
             tail = re.search(r"[.,;:!?]*$", url).group(0)
             url = url[:len(url) - len(tail)] if tail else url
-            label = url
+            label = re.sub(r"^https?://", "", url).rstrip("/")
         href = url if not url.startswith("www.") else "https://" + url
         out.append('<a href="%s" target="_blank" rel="noopener">%s</a>%s' % (html.escape(href), html.escape(label, quote=False), html.escape(tail, quote=False)))
         pos = m.end()

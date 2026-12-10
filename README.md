@@ -81,7 +81,7 @@ Browse every sentence with its level, accuracy, status (New, Learning, Mastered,
 
 The **Anki** page turns sentences into a ready-to-import Anki deck (`.apkg`) with audio, and/or one HTML page with all cards.
 
-1. **Pick a deck** from the list or press **New deck**. Every deck keeps its name, its number and its settings, so you can come back and add to it later. The list shows how many sentences are in each deck and when it was last exported.
+1. **Pick a deck** from the list or press **New deck** (a small window asks for the name and shows its unique number). Every deck keeps its name, number and settings, and **every change is saved automatically** (the label next to *Deck settings* shows *Saving…* and then *Saved*). Names must be unique; if a name is already used, the change is not saved and the reason appears under the name. The list shows each deck's card types, how many sentences it has and when it was last exported. **Copy as new deck** makes a deck with the same settings and its own new number.
 2. **Pick sentences**: tick one, several or a whole page, or "Select all matching". Filter by search, topic, level, status and **Not in this deck yet**, which makes it easy to export only what is new. From the Library you can also press **Anki deck** (everything matching the filters) or select rows and choose **Anki deck** in the bulk bar.
 3. **Choose card types** (one or more):
 
@@ -92,7 +92,7 @@ The **Anki** page turns sentences into a ready-to-import Anki deck (`.apkg`) wit
 | Dictation | Norwegian audio and a typing box | your typing compared with the sentence |
 | Read | Norwegian text | English text and audio |
 
-4. Options: order of new cards (**in order** or **random**), **sub-decks** by topic or by level (for example `Norsk::A1::food`), English audio on the back, and which files to make. **Text at the end of every card**: a note shown under each card (on the back, optionally on the front too), for example a source or a link. Write links as `[text](https://…)`, paste a web address, or use **Insert link**. The **card preview** shows the front and back of every card of a sentence in light or dark.
+4. Options: order of new cards (**in order** or **random**), **sub-decks** by topic or by level (for example `Norsk::A1::food`), English audio on the back, and which files to make. **Info at the end of every card**: a note in a small info box under each card (on the back, optionally on the front too), for example a source or a link. Write links as `[text](https://…)`, paste a web address, or use **Insert link**. The **card preview** shows the front and back of every card of a sentence in light or dark.
 5. **Build**. Audio that is not saved yet is downloaded first with your voice setting (each failed file is tried again), then the files download. The list shows which sentences already have audio, the summary says how many files are missing (with **Download now**), and if some audio still cannot be downloaded the result names those sentences and offers **Try again**.
 
 * **Anki deck (.apkg)**: open it with Anki (double-click, or File → Import), AnkiDroid or AnkiMobile. The cards follow Anki's light or dark theme. Anki joins decks by name, so two saved decks cannot share a name. Exporting the same deck again updates its cards instead of adding copies (a deck exported before the footer field existed needs **Merge note types** ticked once in Anki's import window); "Copy as new deck" gives a new number and therefore a separate set of cards.

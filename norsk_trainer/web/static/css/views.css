@@ -95,11 +95,30 @@ html[data-theme=dark] .goal .bar>i{background:var(--fjord)}
 /* Anki view */
 .anki{display:grid;grid-template-columns:minmax(300px,400px) minmax(0,1fr);gap:16px;align-items:start}
 .akcol{display:grid;gap:16px;min-width:0}
-.decklist{display:grid;gap:6px;max-height:300px;overflow:auto}
-.deckitem{display:grid;gap:2px;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--paper);cursor:pointer;color:var(--ink)}
-.deckitem:hover{border-color:var(--glacier)}
-.deckitem.on{border:2px solid var(--fjord);background:var(--tint);padding:9px 11px}
-.deckitem small{color:var(--muted);font-size:13px}
+.decklist{display:grid;gap:8px;max-height:420px;overflow:auto;padding:2px}
+.deckitem{display:grid;gap:8px;text-align:left;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--paper);cursor:pointer;color:var(--ink);transition:border-color .15s,box-shadow .15s,transform .15s}
+.deckitem:hover{border-color:var(--glacier);box-shadow:0 6px 18px -10px rgba(14,36,51,.35)}
+.deckitem.on{border-color:var(--fjord);background:linear-gradient(135deg,var(--tint),var(--paper));box-shadow:0 0 0 1px var(--fjord) inset}
+.dk-top{display:flex;align-items:center;gap:10px;min-width:0}
+.dk-ic{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:10px;background:var(--tint);color:var(--fjord)}
+.deckitem.on .dk-ic{background:var(--fjord);color:var(--on-fjord)}
+.dk-name{font:700 16px var(--display);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dk-id{font:600 12px ui-monospace,Consolas,monospace;color:var(--muted);background:var(--mist);border:1px solid var(--line);border-radius:7px;padding:2px 7px}
+.dk-types{display:flex;flex-wrap:wrap;gap:5px}
+.dk-type{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;background:var(--mist);color:var(--muted)}
+.dk-type i{width:7px;height:7px;border-radius:50%;background:var(--t)}
+.dk-type.plain{font-weight:400}
+.dk-stats{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--muted)}
+.dk-stats span{display:inline-flex;align-items:center;gap:5px}
+.dk-empty{display:grid;justify-items:center;gap:8px;text-align:center;padding:18px 10px;color:var(--muted)}
+.dk-empty b{color:var(--ink);font:700 17px var(--display)}
+.dk-number{display:grid;gap:4px}
+.dk-number code{justify-self:start;font:600 15px ui-monospace,Consolas,monospace;padding:6px 10px;border-radius:9px;background:var(--mist);border:1px solid var(--line);color:var(--ink)}
+.savestate{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;padding:3px 10px;border-radius:99px;color:var(--birch);background:var(--birch-tint)}
+.savestate.saving{color:var(--muted);background:var(--mist)}
+.savestate.bad{color:var(--rorbu);background:var(--rorbu-tint)}
+.savestate .spin.sm{display:inline-block;width:12px;height:12px;border-width:2px}
+#akNameHint.bad{color:var(--rorbu);font-weight:700}
 .flabel{font-weight:700;font-size:14px;color:var(--muted)}
 .ankitypes{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:6px}
 .ankitypes .pill{font-size:11px;padding:1px 8px;margin-left:auto}
