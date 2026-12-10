@@ -12,6 +12,7 @@ PROJECT_ROOT = PACKAGE_DIR.parent
 DATA_DIR = Path(os.environ.get("NORSK_DATA_DIR") or PROJECT_ROOT / "norsk_data").resolve()
 DB_DIR = DATA_DIR / "databases"
 AUDIO_DIR = DATA_DIR / "audio"
+RECORDINGS_DIR = DATA_DIR / "recordings"   # real recordings imported with sentences (Subtitle Studio packages)
 BACKUP_DIR = DATA_DIR / "backups"
 BACKUP_KEEP = 14            # daily backups kept per database
 STATIC_DIR = PACKAGE_DIR / "web" / "static"

@@ -1,6 +1,8 @@
 """Reading Excel/CSV files and importing their rows into a database.
 
 The .xlsx reader only uses the standard library (an .xlsx file is a zip of XML files).
+A Subtitle Studio package is a .zip with one .csv (Norwegian, English, Tags, Level, Audio) and the
+audio clips it names; on import each clip becomes the sentence's recording (tts.save_recording).
 """
 import csv
 import io
@@ -10,6 +12,7 @@ import uuid
 import xml.etree.ElementTree as ET
 import zipfile
 
+from . import tts
 from .errors import ApiError
 from .textutil import clamp_level, dup_key, norm_tags
 
@@ -64,9 +67,34 @@ def read_xlsx(data):
     return sheets
 
 
+def read_package(data):
+    """(zip, csv member) of a Subtitle Studio package, else None (an .xlsx is a zip too, but has no .csv)."""
+    if data[:2] != b"PK":
+        return None
+    try:
+        z = zipfile.ZipFile(io.BytesIO(data))
+        names = z.namelist()
+    except (zipfile.BadZipFile, OSError):
+        return None
+    if "[Content_Types].xml" in names:
+        return None
+    csvs = sorted(n for n in names if n.lower().endswith((".csv", ".tsv")) and "/" not in n)
+    return (z, csvs[0]) if csvs else None
+
+
+def _text_rows(text):
+    first = text.split("\n", 1)[0]
+    delim = max([",", ";", "\t"], key=first.count)
+    return [r for r in csv.reader(io.StringIO(text), delimiter=delim)]
+
+
 def parse_table(filename, data, sheet=None):
     try:
-        if filename.lower().endswith((".xlsx", ".xlsm")) or data[:2] == b"PK":
+        pkg = read_package(data)
+        if pkg:
+            rows = _text_rows(pkg[0].read(pkg[1]).decode("utf-8-sig", errors="replace"))
+            names, sheet = ["Package"], "Package"
+        elif filename.lower().endswith((".xlsx", ".xlsm")) or data[:2] == b"PK":
             sheets = read_xlsx(data)
             names = list(sheets)
             if not names:
@@ -74,15 +102,12 @@ def parse_table(filename, data, sheet=None):
             sheet = sheet if sheet in sheets else names[0]
             rows = sheets[sheet]
         else:
-            text = data.decode("utf-8-sig", errors="replace")
-            first = text.split("\n", 1)[0]
-            delim = max([",", ";", "\t"], key=first.count)
-            rows = [r for r in csv.reader(io.StringIO(text), delimiter=delim)]
+            rows = _text_rows(data.decode("utf-8-sig", errors="replace"))
             names, sheet = ["Text file"], "Text file"
     except ApiError:
         raise
     except Exception as e:
-        raise ApiError(400, "Could not read this file (%s). Use .xlsx or .csv." % e)
+        raise ApiError(400, "Could not read this file (%s). Use .xlsx, .csv or a Subtitle Studio .zip." % e)
     rows = [[str(c).strip() for c in r] for r in rows if any(str(c).strip() for c in r)]
     return names, sheet, rows
 
@@ -97,12 +122,13 @@ def guess_mapping(rows, has_header=None):
         return -1
 
     m = {"norwegian": find("norw", "norsk", "bokm"), "english": find("engl", "engelsk"),
-         "tags": find("tag", "topic", "categor", "kategori"), "level": find("level", "nivå", "niva")}
+         "tags": find("tag", "topic", "categor", "kategori"), "level": find("level", "nivå", "niva"),
+         "audio": find("audio", "lyd", "sound")}
     guessed = m["norwegian"] >= 0 or m["english"] >= 0
     if has_header is None:
         has_header = guessed
     if not guessed:
-        m = {"norwegian": 0, "english": 1 if len(hdr) > 1 else -1, "tags": -1, "level": -1}
+        m = {"norwegian": 0, "english": 1 if len(hdr) > 1 else -1, "tags": -1, "level": -1, "audio": -1}
     return m, has_header
 
 
@@ -132,7 +158,12 @@ def build_preview(token, sheet=None, has_header=None):
         raise ApiError(400, "The file looks empty.")
     mapping, has_header = guess_mapping(rows, has_header)
     body = rows[1:] if has_header else rows
-    return {"token": token, "filename": rec["name"], "sheets": names, "sheet": sheet, "has_header": has_header,
+    pkg = read_package(rec["data"])
+    audio = 0
+    if pkg and mapping.get("audio", -1) >= 0:
+        have = set(pkg[0].namelist())
+        audio = sum(1 for r in body if mapping["audio"] < len(r) and r[mapping["audio"]].strip() in have)
+    return {"audio": audio, "package": bool(pkg),"token": token, "filename": rec["name"], "sheets": names, "sheet": sheet, "has_header": has_header,
             "mapping": mapping, "ncols": max(len(r) for r in rows), "header": rows[0], "preview": body[:8],
             "total": len(body)}
 
@@ -155,11 +186,20 @@ def run_import(con, body):
 
     now, added, updated, skipped, empty = int(time.time()), 0, 0, 0, 0
     existing = {dup_key(r["norwegian"]): r["id"] for r in con.execute("SELECT id, norwegian FROM sentences")}
+    pkg = read_package(rec["data"])
+    members = set(pkg[0].namelist()) if pkg else set()
+    audio = 0
     for r in rows:
         nor = cell(r, mapping.get("norwegian"))
         if not nor:
             empty += 1
             continue
+        clip = cell(r, mapping.get("audio")) if pkg else ""
+        if clip in members and not clip.endswith("/"):
+            data = pkg[0].read(clip)
+            if len(data) > 200:
+                tts.save_recording(nor, data)   # also for duplicates: importing again adds the audio
+                audio += 1
         eng = cell(r, mapping.get("english"))
         tags = norm_tags(cell(r, mapping.get("tags")))
         if extra:
@@ -181,4 +221,4 @@ def run_import(con, body):
         existing[key] = cur.lastrowid
         added += 1
     total = con.execute("SELECT COUNT(*) FROM sentences").fetchone()[0]
-    return {"added": added, "updated": updated, "skipped": skipped, "empty": empty, "total": total}
+    return {"added": added, "updated": updated, "skipped": skipped, "empty": empty, "total": total, "audio": audio}

@@ -5,8 +5,8 @@ let IMP = null;
 const colName = i => (i >= 26 ? colName(Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + i % 26);
 function vImport() {
   IMP = null;
-  $('#view').innerHTML = `<div class="steps"><div class="card"><h3>Add sentences to “${esc(S.db)}”</h3><p class="sub">Choose an Excel (.xlsx) or CSV file. Columns for Norwegian, English, Tags and Level are found automatically, and you can check everything before it is added.</p>
-    <label class="drop" id="drop">${ic('upload', 38)}<b>Drop your Excel file here or click to choose</b><span class="muted">Sentences that already exist are skipped, so importing twice is safe.</span><input type="file" id="file" accept=".xlsx,.xlsm,.csv,.tsv,.txt" hidden></label></div></div>`;
+  $('#view').innerHTML = `<div class="steps"><div class="card"><h3>Add sentences to “${esc(S.db)}”</h3><p class="sub">Choose an Excel (.xlsx) or CSV file, or a <b>.zip from Subtitle Studio</b> (sentences with their real audio). Columns for Norwegian, English, Tags and Level are found automatically, and you can check everything before it is added.</p>
+    <label class="drop" id="drop">${ic('upload', 38)}<b>Drop your Excel file here or click to choose</b><span class="muted">Sentences that already exist are skipped, so importing twice is safe.</span><input type="file" id="file" accept=".xlsx,.xlsm,.csv,.tsv,.txt,.zip" hidden></label></div></div>`;
   const drop = $('#drop');
   ['dragover', 'dragenter'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
@@ -24,6 +24,7 @@ function drawImport() {
   const m = IMP.mapping, col = sel => `<option value="-1">None</option>` + Array.from({length: IMP.ncols}, (_, i) => `<option value="${i}" ${+sel === i ? 'selected' : ''}>Column ${colName(i)}${IMP.has_header && IMP.header[i] ? ' – ' + esc(IMP.header[i]) : ''}</option>`).join('');
   const cell = (r, i) => (+i >= 0 ? esc(r[+i] ?? '') : '<span class="muted">–</span>');
   $('#view').innerHTML = `<div class="steps"><div class="card"><div class="row spread"><h3 style="margin:0">${esc(IMP.filename)}</h3><span class="muted">${IMP.total} rows found</span></div>
+    ${IMP.package ? `<p class="sub">${ic('volume', 16)} Subtitle Studio package: <b>${IMP.audio}</b> of ${IMP.total} sentences come with their own recording. It is used instead of the computer voice everywhere (practice, Anki, HTML).</p>` : ''}
     <div class="row" style="margin:12px 0">${IMP.sheets.length > 1 ? `<label class="f">Sheet<select data-chg="imp-sheet">${IMP.sheets.map(s => `<option ${s === IMP.sheet ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>` : ''}
       <label class="switch" style="margin-top:20px"><input type="checkbox" data-chg="imp-hdr" ${IMP.has_header ? 'checked' : ''}> First row contains column names</label></div>
     <h3>Match your columns</h3><div class="maprow">${[['norwegian', 'Norwegian sentence'], ['english', 'English translation'], ['tags', 'Tags'], ['level', 'Level (1-10)']].map(k => `<label class="f">${k[1]}<select data-chg="imp-map" data-k="${k[0]}" style="width:100%">${col(m[k[0]])}</select></label>`).join('')}</div></div>
@@ -39,7 +40,7 @@ Object.assign(ACT, {
   commit: async () => {
     const body = {token: IMP.token, sheet: IMP.sheet, has_header: IMP.has_header, mapping: IMP.mapping, duplicates: IMP.dupes, extra_tags: IMP.extra, default_level: +IMP.dlevel};
     const r = await api('import/commit', {method: 'POST', body}); await refreshDbs(); renderShell(); $$('.nav a').forEach(a => a.classList.toggle('on', a.dataset.v === 'import')); $('#ptitle').textContent = 'Import';
-    $('#view').innerHTML = `<div class="steps"><div class="card empty"><h3>Import finished</h3><p><b>${r.added}</b> added${r.updated ? `, <b>${r.updated}</b> updated` : ''}${r.skipped ? `, <b>${r.skipped}</b> skipped as duplicates` : ''}${r.empty ? `, ${r.empty} empty rows ignored` : ''}.</p><p class="muted">The database now holds ${r.total} sentences.</p>
+    $('#view').innerHTML = `<div class="steps"><div class="card empty"><h3>Import finished</h3><p><b>${r.added}</b> added${r.updated ? `, <b>${r.updated}</b> updated` : ''}${r.skipped ? `, <b>${r.skipped}</b> skipped as duplicates` : ''}${r.empty ? `, ${r.empty} empty rows ignored` : ''}.${r.audio ? ` <b>${r.audio}</b> real recordings saved.` : ''}</p><p class="muted">The database now holds ${r.total} sentences.</p>
       <div class="row" style="justify-content:center"><button class="btn primary" data-act="godash">View dashboard</button><button class="btn" data-act="gopractice">Start practising</button><button class="btn" data-act="golib">Open library</button></div></div></div>`;
   }
 });

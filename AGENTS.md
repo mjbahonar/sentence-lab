@@ -41,7 +41,7 @@ norsk_trainer/
                    create / rename / delete databases, row_dict(), daily backups
   filters.py       build_where(params): the ONE filter used by library, bulk actions, export, practice, Anki
   sentences.py     list / add / edit, bulk actions, tags, CSV / JSON export, select_ids()
-  importer.py      .xlsx reader (zip + XML, no openpyxl), CSV / TSV, column guessing, import with duplicate rules
+  importer.py      .xlsx reader (zip + XML, no openpyxl), CSV / TSV, Subtitle Studio .zip packages, column guessing, import with duplicate rules
   practice.py      session queue strategies, Leitner spaced repetition (INTERVALS, MASTERED_BOX in config)
   stats.py         dashboard numbers
   tts.py           Google / Edge speech, disk cache, background audio job (AJOB)
@@ -134,6 +134,7 @@ Add a view: create `js/<view>.js` with `async function vName()` that renders int
 
 ## Testing and checking
 
+* **Real recordings (Subtitle Studio packages).** A `.zip` with one top-level `.csv` (`Norwegian, English, Tags, Level, Audio`) and the MP3s its `Audio` column names (`importer.read_package`; an `.xlsx` is told apart by `[Content_Types].xml`). On import every named clip is saved with `tts.save_recording(norwegian, bytes)` to `DATA_DIR/recordings/sha1("rec|" + text).mp3`, also for duplicates. `tts.audio_path(text, "no", ...)` returns that file when it exists, so every voice, practice, Anki and HTML export use it with no other change; `clear_cache()` never touches it. `/api/tts` is `no-cache` so a recording imported later replaces audio the browser already heard; `?rec=1` serves only a recording (404 otherwise), used by `AU.play` in browser-voice mode. The packages are written by Subtitle Studio (`nt_export.py` in the `sub-audio` repo) — keep the column names in step.
 * `tests/test_app.py` sets `NORSK_DATA_DIR` to a temporary folder before importing the package, starts the server on a free port and calls the API with `urllib`. Network speech is not available in tests: write fake audio files with `tts.audio_path(...)` and replace `tts.synth` with a function that raises.
 * For UI changes, start the app with a temporary `NORSK_DATA_DIR`, create a database through the API (`POST /api/dbs`, `POST /api/import/preview`, `POST /api/import/commit`) and look at the page in a browser. Check light and dark theme and a phone-width layout (bottom navigation below 900 px).
 

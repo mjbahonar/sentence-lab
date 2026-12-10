@@ -304,6 +304,38 @@ class AppTest(unittest.TestCase):
         finally:
             tts.HAS_EDGE = old
 
+    def test_subtitle_studio_package_brings_recordings(self):
+        import io as _io
+        import zipfile as _zip
+        from norsk_trainer import tts
+        clip = b"ID3" + b"\x01" * 600
+        buf = _io.BytesIO()
+        with _zip.ZipFile(buf, "w") as z:
+            z.writestr("sentences.csv", "Norwegian,English,Tags,Level,Audio\n"
+                                        "Hva lager du?,What are you making?,peppa,3,audio/001.mp3\n"
+                                        "Tre? Du sa en.,Three? You said one.,peppa,3,\n")
+            z.writestr("audio/001.mp3", clip)
+        self.call("dbs", "POST", {"name": "Pkg"})
+        _, p = self.call("import/preview", "POST", raw=buf.getvalue(), db="Pkg", filename="peppa.zip")
+        self.assertEqual((p["package"], p["audio"], p["total"], p["mapping"]["audio"]), (True, 1, 2, 4))
+        body = {"token": p["token"], "sheet": p["sheet"], "has_header": True, "mapping": p["mapping"]}
+        r = self.call("import/commit", "POST", body, db="Pkg")[1]
+        self.assertEqual((r["added"], r["audio"]), (2, 1))
+        rows = {x["norwegian"]: x for x in self.call("sentences", db="Pkg")[1]["rows"]}
+        self.assertEqual((rows["Hva lager du?"]["level"], rows["Hva lager du?"]["tags"]), (3, ["peppa"]))
+        self.assertTrue(rows["Hva lager du?"]["audio"]["no"])            # counts as saved audio for every voice
+        self.assertFalse(rows["Tre? Du sa en."]["audio"]["no"])
+        self.assertEqual(tts.audio_path("Hva lager du?", "no", "auto", "finn"), tts.recording_path("Hva lager du?"))
+        self.assertEqual(tts.synth("Hva lager du?", "no", "google"), clip)  # no network needed
+        url = "%s/api/tts?%s" % (self.base, urllib.parse.urlencode({"text": "Hva lager du?", "lang": "no", "rec": "1"}))
+        with urllib.request.urlopen(url) as resp:
+            self.assertEqual(resp.read(), clip)
+        miss = "%s/api/tts?%s" % (self.base, urllib.parse.urlencode({"text": "Tre? Du sa en.", "lang": "no", "rec": "1"}))
+        with self.assertRaises(urllib.error.HTTPError):
+            urllib.request.urlopen(miss)
+        tts.clear_cache()                                                  # the voice cache only
+        self.assertTrue(tts.recording_path("Hva lager du?").exists())
+
     def test_anki_deck_export(self):
         import sqlite3
         import time as _time

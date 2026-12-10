@@ -6,7 +6,7 @@ import uuid
 import urllib.parse
 import urllib.request
 
-from .config import AUDIO_DIR, EDGE_EN, EDGE_VOICES
+from .config import AUDIO_DIR, EDGE_EN, EDGE_VOICES, RECORDINGS_DIR
 from .errors import ApiError
 
 try:  # optional: pip install edge-tts
@@ -26,10 +26,30 @@ def sound_id(lang, engine="auto", voice="pernille"):
     return voice if voice in EDGE_VOICES else "pernille"
 
 
+def recording_path(text):
+    """Where a real recording of this Norwegian sentence is kept (imported with a Subtitle Studio package)."""
+    return RECORDINGS_DIR / (hashlib.sha1(("rec|" + (text or "").strip()).encode("utf-8")).hexdigest() + ".mp3")
+
+
+def save_recording(text, data):
+    RECORDINGS_DIR.mkdir(parents=True, exist_ok=True)
+    p = recording_path(text)
+    tmp = p.with_name("%s.%s.tmp" % (p.stem, uuid.uuid4().hex[:8]))
+    tmp.write_bytes(data)
+    tmp.replace(p)
+    return p
+
+
 def audio_path(text, lang, engine="auto", voice="pernille"):
     """Saved file for this text in this voice, so changing the voice does not reuse audio of another voice.
 
+    A real recording of a Norwegian sentence (see `recording_path`) wins over every voice, so practice,
+    Anki and HTML decks use it without any change. Clearing the voice cache never removes recordings.
     The default voice keeps the original file name (lang|text), so audio saved by earlier versions stays valid."""
+    if lang == "no":
+        rec = recording_path(text)
+        if rec.exists():
+            return rec
     sid = sound_id(lang, engine, voice)
     legacy = sid in ("pernille", "edge-en") or not HAS_EDGE
     key = lang + "|" + text + ("" if legacy else "|" + sid)

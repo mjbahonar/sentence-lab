@@ -10,8 +10,14 @@ def speak(req):
     if not text or len(text) > MAX_TTS_CHARS:
         raise ApiError(400, "Bad text")
     lang = "en" if req.q.get("lang") == "en" else "no"
+    if req.q.get("rec") == "1":     # only a real recording (browser-voice mode), else 404
+        rec = tts.recording_path(text)
+        if lang != "no" or not rec.exists():
+            raise ApiError(404, "No recording")
+        return Raw(rec.read_bytes(), "audio/mpeg", cache="no-cache")
     data = tts.synth(text, lang, req.q.get("engine", "auto"), req.q.get("voice", "pernille"))
-    return Raw(data, "audio/mpeg", cache="public, max-age=31536000")
+    # no-cache: a recording imported later must replace the computer voice the browser already heard
+    return Raw(data, "audio/mpeg", cache="no-cache")
 
 
 @route("POST", r"/api/audio/generate")

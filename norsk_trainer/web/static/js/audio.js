@@ -7,13 +7,16 @@ const AU = {
   async play(text, lang, btn) {
     this.stop(); if (!text) return; btn?.classList.add('playing');
     const rate = +P.rate || 1, gen = this.gen;
+    if (P.engine === 'browser' && lang === 'no') {   // a real recording (Subtitle Studio) still wins over the browser voice
+      try { await this.file(text, lang, rate, true); btn?.classList.remove('playing'); return; } catch { if (gen !== this.gen) return; }
+    }
     try { if (P.engine === 'browser') await this.speak(text, lang, rate); else await this.file(text, lang, rate); }
     catch { if (gen === this.gen) await this.speak(text, lang, rate); }   // fall back only if nothing else started meanwhile
     btn?.classList.remove('playing');
   },
-  file(text, lang, rate) {
+  file(text, lang, rate, recOnly) {
     return new Promise((res, rej) => {
-      const a = new Audio('/api/tts?' + new URLSearchParams({text, lang, engine: P.engine, voice: P.voice}));
+      const a = new Audio('/api/tts?' + new URLSearchParams({text, lang, engine: P.engine, voice: P.voice, ...(recOnly ? {rec: '1'} : {})}));
       a.playbackRate = rate; this.el = a; a.onended = a.onpause = () => res(); a.onerror = () => rej(new Error('audio')); a.play().catch(rej);
     });
   },
