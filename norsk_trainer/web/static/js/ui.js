@@ -8,7 +8,7 @@ function toast(msg, type = '') {
 function modal({title, body, actions = [], wide = false, onOpen}) {
   return new Promise(resolve => {
     const el = document.createElement('div'); el.className = 'overlay';
-    el.innerHTML = `<div class="modal ${wide ? 'wide' : ''}" role="dialog" aria-label="${esc(title)}"><div class="mh"><h3>${esc(title)}</h3><button class="icon-btn" data-m="x" aria-label="Close">${ic('x')}</button></div><div class="mb">${body}</div><div class="mf">${actions.map((a, i) => `<button class="btn ${a.cls || ''}" data-m="${i}">${esc(a.label)}</button>`).join('')}</div></div>`;
+    el.innerHTML = `<div class="modal ${wide ? 'wide' : ''}" role="dialog" aria-label="${esc(title)}"><div class="mh"><h3>${esc(title)}</h3><button class="icon-btn" data-m="x" aria-label="Close">${ic('x')}</button></div><div class="mb">${body}</div>${actions.length ? `<div class="mf">${actions.map((a, i) => `<button class="btn ${a.cls || ''}" data-m="${i}">${esc(a.label)}</button>`).join('')}</div>` : ''}</div>`;
     const close = v => { el.remove(); resolve(v); };
     el.addEventListener('click', e => {
       if (e.target === el) return close(null);
@@ -20,7 +20,7 @@ function modal({title, body, actions = [], wide = false, onOpen}) {
       if (e.key === 'Escape') close(null);
       if (e.key === 'Enter' && e.target.tagName === 'INPUT') { const p = $('.mf .btn.primary', el); p && p.click(); }
     });
-    $('#modal-root').appendChild(el); $('input,textarea,select', el)?.focus(); onOpen?.(el);
+    $('#modal-root').appendChild(el); ($('input,textarea,select', el) || $('[data-m=x]', el))?.focus(); onOpen?.(el);
   });
 }
 const askText = (title, label, value = '', list = []) => modal({title, body: `<label class="f">${esc(label)}<input class="input" id="mv" value="${esc(value)}" list="mlist"><datalist id="mlist">${list.map(t => `<option value="${esc(t)}">`).join('')}</datalist></label>`,

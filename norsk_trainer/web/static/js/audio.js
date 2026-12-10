@@ -25,5 +25,12 @@ const AU = {
       u.onend = u.onerror = () => res(); speechSynthesis.cancel(); speechSynthesis.speak(u);
     });
   },
+  /* a recording from the dictionary (or any audio URL) */
+  async url(src, btn) {
+    this.stop(); btn?.classList.add('playing');
+    try { await new Promise((res, rej) => { const a = new Audio(src); a.playbackRate = +P.rate || 1; this.el = a; a.onended = a.onpause = () => res(); a.onerror = () => rej(new Error('audio')); a.play().catch(rej); }); }
+    catch { toast('This recording could not be played.', 'bad'); }
+    btn?.classList.remove('playing');
+  },
   prefetch(text, lang) { if (text && P.engine !== 'browser') fetch('/api/tts?' + new URLSearchParams({text, lang, engine: P.engine, voice: P.voice})).catch(() => {}); }
 };

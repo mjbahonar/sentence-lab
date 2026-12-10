@@ -422,13 +422,20 @@ def build_apkg(rows, opts, media):
             "sortBackwards": False, "addToCur": True, "curDeck": did, "newBury": True, "newSpread": 0,
             "dueCounts": True, "curModel": MODEL_ID, "collapseTime": 1200}
 
+    return write_apkg({str(MODEL_ID): _model(did, now)}, deck_json, conf, notes, card_rows, files), len(notes), len(cards)
+
+
+def write_apkg(models, deck_json, conf, notes, card_rows, files):
+    """The .apkg bytes: a legacy (schema 11) collection with these note types, decks, notes and cards.
+    files: {media name: Path or bytes}."""
+    now, ms = int(time.time()), int(time.time() * 1000)
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "collection.anki2"
         con = sqlite3.connect(str(path))
         try:
             con.executescript(SCHEMA)
             con.execute("INSERT INTO col VALUES (1,?,?,?,11,0,0,0,?,?,?,?,?)",
-                        (now - now % 86400, ms, ms, json.dumps(conf), json.dumps({str(MODEL_ID): _model(did, now)}),
+                        (now - now % 86400, ms, ms, json.dumps(conf), json.dumps(models),
                          json.dumps(deck_json), json.dumps(DCONF), "{}"))
             con.executemany("INSERT INTO notes VALUES (?,?,?,?,?,?,?,?,?,?,?)", notes)
             con.executemany("INSERT INTO cards VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", card_rows)
@@ -439,11 +446,14 @@ def build_apkg(rows, opts, media):
         with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
             z.write(str(path), "collection.anki2")
             index = {}
-            for n, (name, p) in enumerate(sorted(files.items())):
+            for n, (name, data) in enumerate(sorted(files.items())):
                 index[str(n)] = name
-                z.write(str(p), str(n), compress_type=zipfile.ZIP_STORED)
+                if isinstance(data, (bytes, bytearray)):
+                    z.writestr(str(n), bytes(data), compress_type=zipfile.ZIP_STORED)
+                else:
+                    z.write(str(data), str(n), compress_type=zipfile.ZIP_STORED)
             z.writestr("media", json.dumps(index))
-        return out.getvalue(), len(notes), len(cards)
+        return out.getvalue()
 
 
 # ---------------------------------------------------------------- HTML page (all cards in one file)

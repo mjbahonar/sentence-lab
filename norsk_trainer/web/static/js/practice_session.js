@@ -46,11 +46,12 @@ function reveal() {
     else typedHtml = `<div class="typed">You wrote: ${esc(SES.typed)}</div>`;
   }
   $('#zone').innerHTML = `<div class="answer">
-      <div class="arow"><span class="tag">NO</span><span class="t">${esc(s.norwegian)}</span><button class="icon-btn" data-play="${esc(s.norwegian)}" data-lang="no" title="Play Norwegian" aria-label="Play Norwegian">${ic('volume')}</button></div>
+      <div class="arow"><span class="tag">NO</span><span class="t">${nwords(s.norwegian)}</span><button class="icon-btn" data-play="${esc(s.norwegian)}" data-lang="no" title="Play Norwegian" aria-label="Play Norwegian">${ic('volume')}</button></div>
       ${s.english ? `<div class="arow"><span class="tag">EN</span><span class="t en">${esc(s.english)}</span><button class="icon-btn" data-play="${esc(s.english)}" data-lang="en" title="Play English" aria-label="Play English">${ic('volume')}</button></div>` : ''}
       ${s.notes ? `<div class="muted">${esc(s.notes)}</div>` : ''}${typedHtml}</div>
     <div class="grade"><button class="btn bad lg" data-act="grade" data-v="0">${ic('x', 18)} Not yet <kbd>2</kbd></button><button class="btn ok lg ${same ? 'suggest' : ''}" data-act="grade" data-v="1">${ic('check', 18)} Got it <kbd>1</kbd></button></div>
-    <span class="muted kbd-tip">Tip: <kbd>R</kbd> replays the Norwegian, <kbd>E</kbd> plays English</span>`;
+    <span class="muted kbd-tip">Tip: click a word to look it up. <kbd>R</kbd> replays the Norwegian, <kbd>E</kbd> plays English</span>`;
+  markWords($('#zone'));
   if (P.autoAnswer) AU.play(mode === 'listen' && s.english ? s.english : s.norwegian, mode === 'listen' && s.english ? 'en' : 'no');
 }
 async function grade(ok) {
@@ -70,7 +71,8 @@ function renderSummary() {
     <div class="bigpct" style="color:${pct(ok, r.length) >= 70 ? 'var(--birch)' : 'var(--amber)'}">${pct(ok, r.length)}%</div>
     <p class="muted">${ok} of ${r.length} answers right in about ${mins} min</p>
     <div class="row" style="justify-content:center"><button class="btn primary" data-act="newsession">${ic('rotate', 16)} New session</button>${missed.length ? `<button class="btn" data-act="redomissed">Practise ${missed.length} missed again</button>` : ''}<button class="btn ghost" data-act="godash">Dashboard</button></div></div>
-    ${missed.length ? `<div class="card"><h3>Still to learn</h3><div class="feed">${missed.map(s => `<div class="it"><button class="icon-btn sm" data-play="${esc(s.norwegian)}" data-lang="no">${ic('volume', 16)}</button><div style="flex:1"><b>${esc(s.norwegian)}</b><div class="muted">${esc(s.english)}</div></div></div>`).join('')}</div></div>` : '<div class="card empty"><h3>Perfect round</h3><p class="muted">Every sentence was right.</p></div>'}</div>`;
+    ${missed.length ? `<div class="card"><h3>Still to learn</h3><div class="feed">${missed.map(s => `<div class="it"><button class="icon-btn sm" data-play="${esc(s.norwegian)}" data-lang="no">${ic('volume', 16)}</button><div style="flex:1"><b>${nwords(s.norwegian)}</b><div class="muted">${esc(s.english)}</div></div></div>`).join('')}</div></div>` : '<div class="card empty"><h3>Perfect round</h3><p class="muted">Every sentence was right.</p></div>'}</div>`;
+  markWords($('#view'));
 }
 
 

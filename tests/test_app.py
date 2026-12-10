@@ -21,8 +21,10 @@ _TMP = tempfile.TemporaryDirectory()
 os.environ["NORSK_DATA_DIR"] = _TMP.name           # must be set before the package is imported
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from norsk_trainer import config, launcher  # noqa: E402
+from norsk_trainer import config, dictionary, launcher  # noqa: E402
 from norsk_trainer.web.handler import Handler, Server  # noqa: E402
+
+dictionary.GUESS = Path(_TMP.name) / "no-such-folder"   # never find a real dictionary on the test machine
 
 CSV = ("Norwegian,English,Tags,Level\n"
        "Jeg har en bil.,I have a car.,transport,1\n"
@@ -46,6 +48,78 @@ def make_xlsx(rows):
                    '<Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>')
         z.writestr("xl/worksheets/sheet1.xml", '<worksheet xmlns="%s"><sheetData>%s</sheetData></worksheet>' % (ns, sheet))
     return buf.getvalue()
+
+
+def lexin_entry(head, cls_spans, gloss, lang="en", forms=(), items=(), pron="", sound=None):
+    """Entry HTML shaped like Lexin's (as saved by Anki Card Generator)."""
+    tr = {"en": "Engelsk", "fa": "persisk"}[lang]
+    p = '<span class="pronunciation"><!-- --><span class="pronunciation">%s</span></span>' % pron if pron else ""
+    out = ['<div class="lexin-content"><ul class="search-table">',
+           '<li><dl class="row"><dt><span class="dynamic">Bokmål</span><span class="nor-text-new">oppslagsord</span></dt>'
+           '<dd lang="nb"><div><span><span class="grunnform">%s</span></span>%s</div></dd></dl></li>' % (head, p),
+           '<li><dl class="row"><dt><span class="dynamic">%s</span></dt><dd lang="%s"><b>%s</b></dd></dl></li>' % (tr, lang, gloss)]
+    table = ""
+    if forms:
+        cells = "".join('<td class="cell"><div><span>%s</span>%s</div></td>' % (
+            f, '<button class="lexin-form-play">▶</button><audio class="lexin-form-audio" src="%s"></audio>' % sound
+            if sound and i == 0 else "") for i, (_, f) in enumerate(forms))
+        table = ('<div class="dictionary-ordbank"><table class="inflection-table"><thead><tr>%s</tr></thead>'
+                 '<tbody><tr>%s</tr></tbody></table></div>' % ("".join("<th>%s</th>" % h for h, _ in forms), cells))
+    out.append('<li class="ordbank-boyning"><dl class="row"><dt><span class="dynamic">Bokmål</span>'
+               '<span class="nor-text-new">ordklasse</span></dt><dd><span>%s</span></dd></dl>%s</li>'
+               % ("".join("<span>%s</span>" % c for c in cls_spans), table))
+    for kind, nb, t in items:
+        out.append('<li><dl class="row"><dt><span class="dynamic">Bokmål</span><span class="nor-text-new">%s</span></dt>'
+                   '<dd lang="nb"><span>%s</span></dd></dl></li>' % (kind, nb))
+        out.append('<li><dl class="row"><dt><span class="dynamic">%s</span></dt><dd lang="%s">%s</dd></dl></li>' % (tr, lang, t))
+    return "".join(out) + "</ul></div>"
+
+
+def make_dictionary(folder):
+    """A small dictionary file in the layout of Anki Card Generator's databases."""
+    import hashlib
+    import sqlite3
+    import zlib
+    folder.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(str(folder / "dictionaries+Lexin.sqlite3"))
+    con.executescript("""
+      CREATE TABLE entries (id TEXT PRIMARY KEY, source TEXT NOT NULL, variant TEXT NOT NULL, headword TEXT NOT NULL,
+        headword_key TEXT NOT NULL, lexin_id TEXT NOT NULL, html BLOB NOT NULL, raw BLOB NOT NULL, saved_at TEXT);
+      CREATE TABLE entry_forms (form TEXT NOT NULL, entry_id TEXT NOT NULL, PRIMARY KEY (form, entry_id));
+      CREATE TABLE entry_media (entry_id TEXT NOT NULL, filename TEXT NOT NULL, kind TEXT NOT NULL, digest TEXT NOT NULL,
+        PRIMARY KEY (entry_id, filename, kind));
+      CREATE TABLE assets (digest TEXT PRIMARY KEY, data BLOB NOT NULL);""")
+    verb = ("infinitiv", "presens", "preteritum")
+
+    def add(head, lexin, variant, markup, forms, media=None):
+        eid = hashlib.sha256((variant + markup).encode()).hexdigest()
+        con.execute("INSERT INTO entries VALUES (?,?,?,?,?,?,?,?,?)", (eid, "lexin", variant, head, head, lexin,
+                    zlib.compress(markup.encode()), zlib.compress(b""), "2026-01-01"))
+        con.executemany("INSERT OR IGNORE INTO entry_forms VALUES (?,?)", [(f, eid) for f in forms])
+        if media:
+            dg = hashlib.sha256(media[1]).hexdigest()
+            con.execute("INSERT OR IGNORE INTO assets VALUES (?,?)", (dg, media[1]))
+            con.execute("INSERT INTO entry_media VALUES (?,?,?,?)", (eid, media[0], "audio", dg))
+    snd = "lexin_table_no_å_gå_1.mp3"
+    gaa = (("infinitiv", "<em>å</em> gå"), ("presens", "går"), ("preteritum", "gikk"))
+    add("gå", "1", "bokmal", lexin_entry("gå", ["verb"], "go, walk", forms=gaa, sound=snd,
+        items=[("forklaring", "forflytte seg", "move forward"), ("eksempel", "gå en tur", "go for a walk")]),
+        ["gå", "går", "gikk"], (snd, b"ID3-gaa"))
+    add("gå", "1", "bokmal-persian", lexin_entry("gå", ["verb"], "راه رفتن", "fa", forms=gaa,
+        items=[("forklaring", "forflytte seg", "حرکت"), ("eksempel", "gå en tur", "پیاده‌روی رفتن")]), ["gå", "går", "gikk"])
+    add("vi", "2", "bokmal", lexin_entry("vi", ["personlig", "pronomen"], "we"), ["vi"])
+    add("vie", "3", "bokmal", lexin_entry("vie", ["verb"], "marry", forms=(("imperativ", "vi"),)), ["vie", "vi"])
+    add("vie", "3", "bokmal", lexin_entry("vie", ["verb"], "devote", forms=(("imperativ", "vi"),)), ["vie", "vi"])
+    add("bo", "4", "bokmal", lexin_entry("bo", ["verb"], "live", forms=tuple(zip(verb, ("<em>å</em> bo", "bor", "bodde")))), ["bo", "bor", "bodde"])
+    add("bor", "5", "bokmal", lexin_entry("bor", ["substantiv", "hankjønn"], "drill"), ["bor", "boren"])
+    add("i", "6", "bokmal", lexin_entry("i", ["preposisjon"], "in"), ["i"])
+    add("hus", "7", "bokmal", lexin_entry("hus", ["substantiv", "<em>intetkjønn</em>"], "house", pron="/hu:s/",
+        forms=(("ubestemt form", "<em>et</em> hus"), ("bestemt form", "huset"))), ["hus", "huset"])
+    add("huse", "8", "bokmal", lexin_entry("huse", ["verb"], "accommodate", forms=tuple(zip(verb, ("<em>å</em> huse", "huser", "huset")))), ["huse", "huser", "huset"])
+    add("bensin", "9", "bokmal", lexin_entry("bensin", ["substantiv", "hankjønn"], "petrol"), ["bensin"])
+    add("stasjon", "10", "bokmal", lexin_entry("stasjon", ["substantiv", "hankjønn"], "station"), ["stasjon", "stasjonen"])
+    con.commit()
+    con.close()
 
 
 class AppTest(unittest.TestCase):
@@ -299,6 +373,113 @@ class AppTest(unittest.TestCase):
         con.close()
         self.assertEqual(self.call("anki/decks/1733111222333/delete", "POST", {}, db="Deck")[0], 200)
         self.assertEqual(self.call("anki/decks", db="Deck")[1]["decks"], [])
+
+    def test_dictionary_and_my_words(self):
+        import sqlite3
+        from norsk_trainer import tts, words_anki
+        csv = ("Norwegian,English\nVi bor i huset.,We live in the house.\nVi gikk i Oslo.,We walked in Oslo.\n"
+               "Vi gikk til bensinstasjonen.,We walked to the petrol station.\n").encode("utf-8")
+        self.new_db("Ord", csv)
+        # not connected yet
+        self.assertEqual(self.call("dict/word", db="Ord", w="gikk")[0], 409)
+        self.assertEqual(self.call("words/vocab", db="Ord")[1], {"dict": False})
+        self.assertEqual(self.call("dict/folder", "POST", {"folder": str(Path(_TMP.name) / "nothing")})[0], 400)
+        empty = Path(_TMP.name) / "empty-dict"
+        empty.mkdir()
+        self.assertEqual(self.call("dict/folder", "POST", {"folder": str(empty)})[0], 400)
+        folder = Path(_TMP.name) / "Cache"
+        make_dictionary(folder)
+        st = self.call("dict/folder", "POST", {"folder": str(folder)})[1]
+        self.assertTrue(st["ok"])
+        self.assertEqual(st["files"][0]["words"], 10)
+
+        w = self.call("dict/word", db="Ord", w="gikk")[1]
+        gaa = w["lemmas"][0]
+        self.assertEqual((gaa["headword"], gaa["cls_en"]), ("gå", "verb"))
+        self.assertEqual((gaa["form_label"]["label"], gaa["form_label"]["label_en"]), ("preteritum", "past"))
+        self.assertEqual((gaa["gloss_en"], gaa["gloss_fa"]), ("go, walk", "راه رفتن"))
+        ex = [i for i in gaa["meanings"][0]["items"] if i["kind"] == "eksempel"][0]
+        self.assertEqual((ex["nb"], ex["en"], ex["fa"]), ("gå en tur", "go for a walk", "پیاده‌روی رفتن"))
+        self.assertIn('class="wd-say"', gaa["tables"][0])
+        self.assertNotIn("▶", gaa["tables"][0])
+        self.assertEqual(sorted(gaa["all_forms"]), sorted(["gikk", "går", "gå"]))
+        self.assertEqual(gaa["used"]["total"], 2)
+        with urllib.request.urlopen("%s/api/dict/sound?%s" % (self.base, urllib.parse.urlencode(gaa["sound"]))) as r:
+            self.assertEqual(r.read(), b"ID3-gaa")
+        hus = self.call("dict/word", db="Ord", w="huset")[1]["lemmas"]
+        self.assertEqual([(l["headword"], l["article"], l["cls_en"]) for l in hus], [("hus", "et", "noun"), ("huse", "", "verb")])
+        self.assertEqual(hus[0]["pron"], "/hu:s/")
+        self.assertEqual([l["headword"] for l in self.call("dict/word", db="Ord", w="bor")[1]["lemmas"]], ["bo", "bor"])
+        self.assertEqual([l["headword"] for l in self.call("dict/word", db="Ord", w="vi")[1]["lemmas"]], ["vi", "vie"])
+        self.assertEqual(len(self.call("dict/word", db="Ord", w="vie")[1]["lemmas"][0]["meanings"]), 2)
+        comp = self.call("dict/word", db="Ord", w="bensinstasjonen")[1]
+        self.assertEqual([p["headword"] for p in comp["compound"]["parts"]], ["bensin", "stasjon"])
+        self.assertTrue(self.call("dict/word", db="Ord", w="Oslo")[1]["name"])
+
+        # My words
+        item = {k: gaa[k] for k in ("key", "headword", "ids", "gloss_en", "gloss_fa", "cls_en", "article")}
+        self.assertEqual(self.call("words/set", "POST", {"status": "learning", "items": [item]}, db="Ord")[1], {"changed": 1})
+        self.assertEqual(self.call("words/marks", "POST", {"forms": ["gikk", "GÅR", "huset"]}, db="Ord")[1]["marks"],
+                         {"gikk": "learning", "går": "learning"})
+        self.assertEqual(self.call("words/set", "POST", {"status": "wrong", "items": [item]}, db="Ord")[0], 400)
+        v = self.call("words/vocab", db="Ord")[1]
+        by = {x["key"]: x for x in v["words"]}
+        self.assertEqual((by["gå"]["status"], by["gå"]["sentences"]), ("learning", 2))
+        self.assertEqual(by["bo"]["forms"], ["bor"])
+        self.assertIn("stasjon", by)                         # parts of compounds are words to learn too
+        unknown = {u["form"]: u for u in v["unknown"]}
+        self.assertTrue(unknown["oslo"]["name"])
+        self.assertEqual(unknown["bensinstasjonen"]["parts"]["parts"][1]["key"], "stasjon")
+        self.assertFalse(unknown["til"]["name"] or unknown["til"]["parts"])
+        known = [by[k] for k in ("vi", "bo", "i", "hus", "bensin", "stasjon")]
+        self.call("words/set", "POST", {"status": "known", "items": known}, db="Ord")
+        ids = [r["id"] for r in self.call("sentences", db="Ord", sort="id")[1]["rows"]]
+        self.assertEqual(self.call("words/iplus", "POST", {"max_new": 0}, db="Ord")[1]["ids"], [ids[0]])
+        self.assertEqual(self.call("words/iplus", "POST", {"max_new": 1, "min_new": 1}, db="Ord")[1]["ids"], [ids[1]])
+        self.assertEqual(self.call("words/vocab", db="Ord")[1]["new_per_sentence"], {"0": 1, "1": 1, "2": 1})
+        with urllib.request.urlopen("%s/api/words/missing?db=Ord" % self.base) as r:
+            self.assertEqual(r.read().decode(), "til\n")
+        # "huset" means the verb huse in these sentences
+        self.call("words/choose", "POST", {"form": "huset", "key": "huse"}, db="Ord")
+        self.assertEqual(self.call("words/marks", "POST", {"forms": ["huset"]}, db="Ord")[1]["marks"], {})
+        self.assertEqual(self.call("dict/word", db="Ord", w="huset")[1]["lemmas"][0]["headword"], "huse")
+        self.call("words/choose", "POST", {"form": "huset", "key": ""}, db="Ord")
+        self.assertEqual(self.call("words/marks", "POST", {"forms": ["huset"]}, db="Ord")[1]["marks"], {"huset": "known"})
+
+        # word deck
+        def offline(*a, **k):
+            raise RuntimeError("offline")
+        old = tts.synth
+        tts.synth = offline
+        try:
+            url = "%s/api/words/anki?db=Ord" % self.base
+            body = {"name": "Norsk::Ord", "types": ["recognize", "produce"], "which": "all", "persian": True}
+            with urllib.request.urlopen(urllib.request.Request(url, data=json.dumps(body).encode())) as r:
+                self.assertIn("Norsk - Ord.apkg", urllib.parse.unquote(r.headers["Content-Disposition"]))
+                data = r.read()
+        finally:
+            tts.synth = old
+        z = zipfile.ZipFile(io.BytesIO(data))
+        media = json.loads(z.read("media"))
+        self.assertIn(b"ID3-gaa", [z.read(n) for n in media])
+        tmp = Path(_TMP.name) / "words.anki2"
+        tmp.write_bytes(z.read("collection.anki2"))
+        con = sqlite3.connect(str(tmp))
+        models = json.loads(con.execute("SELECT models FROM col").fetchone()[0])
+        self.assertEqual(list(models), [str(words_anki.WORDS_MODEL_ID)])
+        notes = {n[0].split("\x1f")[0]: n[0].split("\x1f") for n in con.execute("SELECT flds FROM notes")}
+        self.assertEqual(len(notes), 7)
+        g = notes["gå"]
+        self.assertEqual(g[words_anki.WORD_FIELDS.index("Persian")], "راه رفتن")
+        self.assertEqual(g[words_anki.WORD_FIELDS.index("Example")], "Vi <b>gikk</b> i Oslo.")
+        self.assertTrue(g[words_anki.WORD_FIELDS.index("WordAudio")].startswith("[sound:ntw-"))
+        self.assertEqual(con.execute("SELECT COUNT(*) FROM cards").fetchone()[0], 14)
+        con.close()
+        bad = urllib.request.Request(url, data=json.dumps(dict(body, types=[])).encode())
+        with self.assertRaises(urllib.error.HTTPError):
+            urllib.request.urlopen(bad)
+        self.call("words/set", "POST", {"status": "", "items": [item]}, db="Ord")
+        self.assertEqual(self.call("words/marks", "POST", {"forms": ["gikk"]}, db="Ord")[1]["marks"], {})
 
     def test_find_free_port_skips_busy_ports(self):
         s = socket.socket()

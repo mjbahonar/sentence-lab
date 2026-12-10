@@ -22,7 +22,7 @@ const STRATS = [
   ['stale', 'Not seen for a while', 'Not practised in the last days.'],
   ['starred', 'Starred only', 'Your favourites.']
 ];
-const DEF = {theme: 'auto', engine: 'auto', voice: 'pernille', rate: 1, autoplay: true, autoAnswer: true, goal: 20, requeue: true, typeAnswer: true,
+const DEF = {theme: 'auto', engine: 'auto', voice: 'pernille', rate: 1, autoplay: true, autoAnswer: true, goal: 20, requeue: true, typeAnswer: true, fa: false,
   cfg: {modes: ['listen'], lmin: 1, lmax: 10, tags: [], tag_mode: 'any', strategy: 'smart', days: 7, count: 20, shuffle: true}};
 const P = Object.assign({}, DEF, LS.get('prefs', {}));
 P.cfg = Object.assign({}, DEF.cfg, P.cfg || {});
@@ -33,7 +33,7 @@ if (!Array.isArray(P.cfg.modes) || !P.cfg.modes.length || P.cfg.mode) {
 }
 const savePrefs = () => LS.set('prefs', P);
 const S = {db: LS.get('db', null), dbs: [], view: 'dashboard', info: {}, tags: []};
-const NAV = [['dashboard', 'Dashboard', 'dashboard'], ['practice', 'Practice', 'headphones'], ['library', 'Library', 'database'], ['anki', 'Anki', 'cards'], ['import', 'Import', 'upload'], ['settings', 'Settings', 'settings']];
+const NAV = [['dashboard', 'Dashboard', 'dashboard'], ['practice', 'Practice', 'headphones'], ['library', 'Library', 'database'], ['words', 'Words', 'book'], ['anki', 'Anki', 'cards'], ['import', 'Import', 'upload'], ['settings', 'Settings', 'settings']];
 
 function applyTheme() {
   const t = P.theme === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : P.theme;

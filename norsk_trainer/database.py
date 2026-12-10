@@ -51,6 +51,27 @@ CREATE TABLE IF NOT EXISTS anki_items(
   exported_at INTEGER NOT NULL,
   PRIMARY KEY(deck_id, sentence_id)
 );
+CREATE TABLE IF NOT EXISTS words(
+  key TEXT PRIMARY KEY,            -- normalized headword (dictionary.normalize)
+  headword TEXT NOT NULL,
+  status TEXT NOT NULL,            -- 'learning' or 'known'
+  gloss_en TEXT NOT NULL DEFAULT '',
+  gloss_fa TEXT NOT NULL DEFAULT '',
+  cls_en TEXT NOT NULL DEFAULT '',
+  article TEXT NOT NULL DEFAULT '',
+  added_at INTEGER NOT NULL,
+  changed_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS word_forms(
+  form TEXT NOT NULL,              -- every written form of a saved word (gikk, går, gått ... -> gå)
+  key TEXT NOT NULL,
+  PRIMARY KEY(form, key)
+);
+CREATE INDEX IF NOT EXISTS ix_wf_key ON word_forms(key);
+CREATE TABLE IF NOT EXISTS word_choice(
+  form TEXT PRIMARY KEY,           -- "this form means that headword" (huset -> hus, not huse)
+  key TEXT NOT NULL
+);
 """
 
 

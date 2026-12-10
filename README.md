@@ -77,6 +77,24 @@ Other options: session size, audio speed (0.6x to 1.2x), shuffle, automatic audi
 
 Browse every sentence with its level, accuracy, status (New, Learning, Mastered, Due), last practice time and next review. Search, filter by status, level or topic and sort by any column. Select rows (or "all N matching") and apply a bulk action: set level, add, remove or replace tags, star, make due now, reset progress, generate audio, practise the selection or delete. Click the pencil to edit a sentence and see its full answer history with times.
 
+## Words and dictionary
+
+Norsk Trainer can read the dictionaries saved by [Anki Card Generator](https://github.com/mjbahonar/Anki-Card-Generator) (Lexin, with English and Persian meanings). It only reads them, even while Anki Card Generator is running, and nothing goes online. The first time, open the **Words** page and choose the dictionary folder (the `Cache` folder of Anki Card Generator; when it sits next to this project as `Meaning-Ankidroid/Cache` it is found by itself).
+
+* **Click any word** of a sentence (in the Library, in the answer during practice, in the session summary) to open its **word card**:
+  * the base word, its word class and gender (`en`/`ei`/`et`), pronunciation and the recorded voice;
+  * which form you clicked, for example *gikk is the past form of gå (preteritum)*;
+  * all its meanings in English (and Persian with the **فا** button), explanations, examples, expressions and compounds;
+  * the table of word forms, each with its recording;
+  * your own sentences that use the word in any form.
+* When a form belongs to more than one word (*huset*: the noun *hus* or the verb *huse*) the card shows both. **Use this one** makes the app use that word for this form everywhere.
+* Compounds that are not in the dictionary as one word are split into parts (*bensinstasjonen = bensin + stasjon*, *parkeringsplassen = parkering + s + plass*). Words that are always written with a capital letter are treated as names.
+* **My words**: mark a word **To learn** or **I know it** on its card or in the word list. Words to learn are highlighted in your sentences.
+* The **Words** page lists every word of your sentences, most used first, with meaning, type, how many sentences use it and its status. Search it, filter it (*Not marked*, *To learn*, *Known*) and mark many words at once.
+* **Sentences ready for you** counts your sentences by how many words in them you do not know yet. **Practise the ones with one new word**: you understand the rest of the sentence, so the new word is easy to learn. **Review** practises the sentences you fully understand.
+* **Not in the dictionary** lists the words of your sentences that the dictionary does not have; **Download list** gives them as a text file to look up in Anki Card Generator. Afterwards they show up by themselves.
+* **Anki deck** (on the Words page) makes a deck of your words: *word → meaning* and *meaning → word* cards with the recorded pronunciation, word forms, the Persian meaning if you want it, and an example from your own sentences with its audio. Exporting again with the same deck name updates the cards.
+
 ## Anki decks
 
 The **Anki** page turns sentences into a ready-to-import Anki deck (`.apkg`) with audio, and/or one HTML page with all cards.
@@ -148,6 +166,10 @@ norsk-trainer/
     ├── stats.py                dashboard numbers
     ├── anki.py                 Anki export: saved decks, card templates and design, .apkg and HTML
     ├── anki_html.py            the self-contained HTML study page
+    ├── dictionary.py           reads Anki Card Generator's dictionaries (read only)
+    ├── words.py                My words, vocabulary of the sentences, one-new-word sentences
+    ├── words_anki.py           Anki deck of My words
+    ├── settings.py             server settings (dictionary folder) in norsk_data/settings.json
     ├── tts.py                  speech (Google / Edge), audio cache, background job
     ├── launcher.py             free-port check, server start, browser opening
     └── web/
@@ -155,12 +177,12 @@ norsk-trainer/
         ├── handler.py          HTTP server
         ├── static_files.py     serves web/static safely
         ├── routes/             thin API modules: system, databases, sentences,
-        │                       importing, practice, audio, anki
+        │                       importing, practice, audio, anki, words
         └── static/
             ├── index.html
             ├── css/            base, components, views, responsive
             └── js/             util, state, audio, ui, shell, dashboard, practice_setup,
-                                practice_session, library, anki, import, settings, events, main
+                                practice_session, library, anki, words, import, settings, events, main
 ```
 
 Rules of the design: route modules only translate HTTP into function calls, all logic lives in the plain modules next to `config.py`, and each browser view is one JavaScript file that registers its own click and change handlers.

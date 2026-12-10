@@ -47,10 +47,14 @@ norsk_trainer/
   tts.py           Google / Edge speech, disk cache, background audio job (AJOB)
   anki.py          Anki export: saved decks, note type + templates + card CSS, .apkg writer, HTML export, build job
   anki_html.py     the self-contained HTML study page (PAGE template with __TITLE__, __CSS__, __DATA__)
+  dictionary.py    read-only lookups in Anki Card Generator's Lexin databases: entry HTML -> data, compounds
+  words.py         My words (per database), vocabulary of the sentences, sentences with N new words
+  words_anki.py    Anki deck of My words (own note type, reuses anki.write_apkg)
+  settings.py      server-side settings in DATA_DIR/settings.json (only the dictionary folder so far)
   launcher.py      free-port search, server start, browser opening
   web/handler.py   ThreadingHTTPServer + request dispatch, origin checks, JSON / Raw responses
   web/router.py    @route(method, regex), Req (query, json(), session()), Raw (non-JSON responses)
-  web/routes/      system, databases, sentences, importing, practice, audio, anki
+  web/routes/      system, databases, sentences, importing, practice, audio, anki, words
   web/static/      index.html, css/ (base tokens, components, views, responsive), js/ (see below)
 tests/test_app.py  end-to-end API tests against a real server
 ```
@@ -75,6 +79,9 @@ tests/test_app.py  end-to-end API tests against a real server
 * `attempts(sentence_id, ts, correct, mode, ms, answer)`.
 * `anki_decks(id = deck number chosen by the user, name, settings JSON, created_at, last_export, exports, last_cards)`.
 * `anki_items(deck_id, sentence_id, exported_at)`: which sentences went into which deck (used by the filter `anki_deck` + `anki_in=yes|no`). Deleting sentences also deletes their `anki_items` rows.
+* `words(key = normalized headword, headword, status 'learning'|'known', gloss_en, gloss_fa, cls_en, article, added_at, changed_at)`: My words. A copy of the meaning is kept so lists and decks work without the dictionary.
+* `word_forms(form, key)`: every written form of a saved word (copied from the dictionary when the word is saved), so sentences can be marked without the dictionary.
+* `word_choice(form, key)`: the user's choice of headword for an ambiguous form (*huset* -> *huse*).
 
 ### Audio (`tts.py`)
 
@@ -95,9 +102,21 @@ tests/test_app.py  end-to-end API tests against a real server
 * Build job (`start` -> `_run` thread): download missing audio (2 tries each, then one more pass for failures, stops after 8 failures in a row), build the requested files into `DATA_DIR/exports/`, record the export in `anki_items`, report `downloaded`, `missing`, `missing_examples` in `status()`.
 * To check a change against real Anki without touching the user's profile, use Anki's bundled Python (Windows: `%LOCALAPPDATA%\AnkiProgramFiles\.venv\Scripts\python.exe`) with `anki.collection.Collection` on a temporary file and `import_anki_package(...)`, then inspect `col.find_cards(...)`, `card.question()`, `card.answer()`.
 
+## Dictionary and words (`dictionary.py`, `words.py`)
+
+* The dictionary is **another program's data**: Anki Card Generator (Meaning-Ankidroid) keeps writing to those SQLite files. Open them only through `dictionary._open` (`?mode=ro`, `PRAGMA query_only`, 2 s timeout, closed after each request) and never write to them. A locked file becomes `ApiError(503)`. Their layout is described in that project's `docs/database.md` (tables `entries`, `entry_forms`, `entry_media`, `assets`; `PRAGMA user_version` 3).
+* Folder: `settings.json` key `dict_folder`, else `dictionary.GUESS` (`../Meaning-Ankidroid/Cache` next to this project). Every `*.sqlite3` with Bokmål entries is used (`files()`, cached 60 s); `*.before-*` backups are skipped. Tests set `dictionary.GUESS` to a missing folder and build a small fake dictionary (`make_dictionary` in the tests).
+* Look-ups go through `entry_forms` (indexed; `entries.headword_key` has no index, so never filter on it alone). Variants used: `bokmal` (English) and `bokmal-persian`; a Persian entry is matched to an English one by `lexin_id` and the Norwegian texts they share, and its translations are copied onto the English meanings.
+* `parse_entry` turns Lexin's card HTML into data with `html.parser`: headword, pronunciation, word class (`class_info` -> English name and article), translation, items by section (`forklaring`, `eksempel`, `uttrykk`, `sammensetning`, `grammatikk`, `kommentar`, ...) and the inflection tables. Tables are rebuilt from scratch with only safe tags (text escaped); recordings become `<button class="wd-say" data-snd="file">`, played through `GET /api/dict/sound?f=&e=&n=` (bytes from `assets`). `_labels` gives each table cell its headers (`gikk` -> `preteritum`, English in `GRAMMAR_EN`).
+* Choosing the headword of a form (`_rank`): its own headword first, except a noun against a verb whose present or past tense the form is (*bor* -> *bo*), otherwise the headword with more meanings. Duplicate meanings (same text) are dropped. `word_choice` and words already in My words override this in `words.analysis`.
+* Unknown words: `split_compound` tries head + tail (with linking *s*/*e* and the three-equal-letters rule); words always capitalised and seen inside a sentence are names. Names do not count as new words; a compound counts as known when all its parts are.
+* `words.analysis(con)` maps every word of every sentence to a unit (`w:` headword, `c:` compound, `n:` name, `u:` unknown); `vocab`, `iplus` (sentences with N new words) and `missing_text` are built on it. `dictionary.analyse` only parses the first meaning per headword and parsed entries are cached in memory (`CACHE_SIZE`).
+* The word deck uses its own note type `WORDS_MODEL_ID = 1733000000002` ("Norsk Trainer Words"). **`WORD_FIELDS` follows the same rule as `FIELDS`: only append.** Deck id = hash of the deck name; note GUID = `"ntw" + sha1(deck id | headword key)`.
+* Frontend (`js/words.js`): `nwords(text)` renders a sentence with every word as `<span class="wd" data-act="word">`, `markWords(root)` colours words to learn (cached per database in `W.marks`), `openWord(word)` shows the word card in a modal (nested look-ups keep a Back stack). The Persian switch is the preference `P.fa`.
+
 ## Frontend (`web/static/js`)
 
-Load order (from `index.html`): `util, state, audio, ui, shell, dashboard, practice_setup, practice_session, library, anki, import, settings, events, main`.
+Load order (from `index.html`): `util, state, audio, ui, shell, dashboard, practice_setup, practice_session, library, anki, words, import, settings, events, main`.
 
 * `util.js`: `$`, `$$`, `esc` (always escape user text in templates), `LS` (localStorage, keys prefixed `nt_`), formatting helpers, the `ICONS` set and `ic(name, size)`, and the three handler registries `ACT`, `CHG`, `INP`.
 * `state.js`: modes, preferences `P` (saved), app state `S` (`S.db` = current database, `S.view`), `NAV`, `api(path, {method, body, params})` which always adds `db`, `engine` and `voice` to the query.
@@ -107,7 +126,7 @@ Load order (from `index.html`): `util, state, audio, ui, shell, dashboard, pract
   * `data-inp="name"` -> `INP.name(el)` on input, debounced **per field** (250 ms)
   * `data-play="text" data-lang="no|en"` plays audio
   Errors thrown by handlers become toasts.
-* `shell.js`: page frame, `TITLES`, `route()` maps `#/view` to `vDashboard`, `vPractice`, `vLibrary`, `vAnki`, `vImport`, `vSettings`.
+* `shell.js`: page frame, `TITLES`, `route()` maps `#/view` to `vDashboard`, `vPractice`, `vLibrary`, `vWords`, `vAnki`, `vImport`, `vSettings`.
 * `ui.js`: `toast`, `modal({title, body, actions, onOpen})` (Promise; an action with `collect(el)` returns its value or `false` to keep the dialog open), `askText`, `askLevel`, `confirmBox`.
 
 Add a view: create `js/<view>.js` with `async function vName()` that renders into `#view` and registers handlers with `Object.assign(ACT, {...})`; add it to `NAV` (state.js), `TITLES` and the `route()` map (shell.js) and a `<script>` tag before `events.js`. Use the existing CSS classes (`card`, `btn`, `seg`, `chip`, `mode`, `tbl`, `pill`, `switch`, `f`, `hint`) and the design tokens in `css/base.css` (`--fjord`, `--rorbu`, `--birch`, `--amber`, `--paper`, `--line`, ...); dark mode is `html[data-theme=dark]`.

@@ -11,7 +11,7 @@ function renderShell() {
 function dbPicker() {
   return `<span class="muted">${ic('database', 18)}</span><select id="dbsel" data-chg="dbsel" aria-label="Database">${S.dbs.map(d => `<option ${d.name === S.db ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}<option value="__new">+ New database…</option></select>`;
 }
-const TITLES = {dashboard: 'Dashboard', practice: 'Practice', library: 'Library', anki: 'Anki decks', import: 'Import', settings: 'Settings'};
+const TITLES = {dashboard: 'Dashboard', practice: 'Practice', library: 'Library', words: 'Words', anki: 'Anki decks', import: 'Import', settings: 'Settings'};
 function go(v) { if (location.hash !== '#/' + v) location.hash = '#/' + v; else route(); }
 async function route() {
   const v = (location.hash.replace(/^#\/?/, '') || 'dashboard').split('/')[0];
@@ -20,7 +20,7 @@ async function route() {
   if (!S.db) return renderWelcome();
   $('#ptitle').textContent = TITLES[S.view];
   $('#view').innerHTML = '<div class="loading"><div class="spin"></div></div>';
-  try { await ({dashboard: vDashboard, practice: vPractice, library: vLibrary, anki: vAnki, import: vImport, settings: vSettings})[S.view](); }
+  try { await ({dashboard: vDashboard, practice: vPractice, library: vLibrary, words: vWords, anki: vAnki, import: vImport, settings: vSettings})[S.view](); }
   catch (e) { $('#view').innerHTML = `<div class="card empty"><h3>Something went wrong</h3><p class="muted">${esc(e.message)}</p><button class="btn" data-act="reload">Try again</button></div>`; }
 }
 async function refreshDbs() { const i = await api('info'); S.info = i; S.dbs = i.dbs; if (!S.dbs.find(d => d.name === S.db)) S.db = S.dbs[0]?.name || null; LS.set('db', S.db); }
