@@ -4,6 +4,8 @@ Practise Norwegian sentences in your browser. Import your own Excel list, then t
 
 Everything runs on your own computer. There is nothing to install except Python.
 
+**راهنمای فارسی:** [README_fa.md](README_fa.md) (a short guide to every feature, in Persian).
+
 ## Quick start
 
 1. Install **Python 3.8 or newer** from [python.org](https://www.python.org/downloads/).
@@ -152,6 +154,7 @@ norsk-trainer/
 ├── run.py                      start the app
 ├── requirements.txt            optional extras
 ├── README.md
+├── README_fa.md                guide in Persian
 ├── AGENTS.md                   technical guide for coding agents
 ├── tests/test_app.py           automated tests
 └── norsk_trainer/
