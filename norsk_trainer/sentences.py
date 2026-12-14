@@ -9,7 +9,7 @@ from .database import row_dict
 from .errors import ApiError
 from .filters import build_where
 from .textutil import clamp_level, dup_key, norm_tags
-from .tts import audio_flags
+from .tts import audio_flags, names
 
 SORTS = {"id": "id", "norwegian": "norwegian COLLATE NOCASE", "english": "english COLLATE NOCASE", "level": "level",
          "attempts": "attempts", "box": "box", "created": "created_at", "last_at": "COALESCE(last_at,0)",
@@ -24,10 +24,11 @@ def list_sentences(con, params):
     direction = "DESC" if params.get("dir") == "desc" else "ASC"
     size = max(10, min(200, int(params.get("size") or 25)))
     page = max(1, int(params.get("page") or 1))
+    have = names(con)
     rows = con.execute("SELECT * FROM sentences%s ORDER BY %s %s, id ASC LIMIT ? OFFSET ?" % (where, sort, direction),
                        args + [size, (page - 1) * size]).fetchall()
     return {"total": total, "page": page, "pages": max(1, -(-total // size)),
-            "rows": [audio_flags(row_dict(r), params.get("engine") or "auto", params.get("voice") or "pernille") for r in rows]}
+            "rows": [audio_flags(row_dict(r), have, params.get("engine") or "auto", params.get("voice") or "pernille") for r in rows]}
 
 
 def tag_counts(con):

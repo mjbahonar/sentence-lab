@@ -46,7 +46,7 @@ def count(req):
     with_en = sum(1 for r in rows if (r["english"] or "").strip())
     n = len(rows)
     per = {"listen": n, "dictation": n, "read": n, "translate": with_en}
-    no, en = anki.missing_audio(rows, {"engine": b.get("engine") or "auto", "voice": b.get("voice") or "pernille",
+    no, en = anki.missing_audio(rows, {"db": req.q.get("db"), "engine": b.get("engine") or "auto", "voice": b.get("voice") or "pernille",
                                        "en_audio": bool(b.get("en_audio"))})
     return {"sentences": n, "cards": sum(per[t] for t in types), "missing_no": no, "missing_en": en}
 

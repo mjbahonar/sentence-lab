@@ -282,8 +282,8 @@ class AppTest(unittest.TestCase):
         self.new_db("Safe")
         base = datetime.date(2026, 1, 1)
         for i in range(5):
-            database.backup_all(keep=3, today=base + datetime.timedelta(days=i))
-        self.assertEqual(database.backup_all(keep=3, today=base + datetime.timedelta(days=4)), [])  # same day: no new copy
+            database.backup_all(keep=3, today=base + datetime.timedelta(days=i), every="day")
+        self.assertEqual(database.backup_all(keep=3, today=base + datetime.timedelta(days=4), every="day"), [])  # same day: no new copy
         files = [b["file"] for b in database.list_backups("Safe")]
         self.assertEqual(files, ["Safe-2026-01-05.db", "Safe-2026-01-04.db", "Safe-2026-01-03.db"])
         import sqlite3
@@ -292,17 +292,97 @@ class AppTest(unittest.TestCase):
         con.close()
         info = [d for d in self.call("info")[1]["dbs"] if d["name"] == "Safe"][0]
         self.assertEqual((info["backups"], info["last_backup"]), (3, "2026-01-05"))
+        # weekly (the default): a new copy only 7 days after the last one
+        self.assertIn("Safe", database.backup_all(keep=3, today=base + datetime.timedelta(days=11), every="week"))
+        self.assertNotIn("Safe", database.backup_all(keep=3, today=base + datetime.timedelta(days=17), every="week"))
+        self.assertIn("Safe", database.backup_all(keep=3, today=base + datetime.timedelta(days=18), every="week"))
+        self.assertEqual(database.backup_all(keep=3, today=base + datetime.timedelta(days=30), every="off"), [])
+
+    def get_raw(self, path, **query):
+        with urllib.request.urlopen("%s/api/%s?%s" % (self.base, path, urllib.parse.urlencode(query))) as r:
+            return r.read()
+
+    def test_one_file_backups_transfer_and_reset(self):
+        import sqlite3
+        from norsk_trainer import database, tts
+        self.new_db("Move")
+        rows = self.call("sentences", db="Move")[1]["rows"]
+        a, b = rows[0], rows[1]
+        # audio of older versions (audio/ and recordings/ folders) moves into the database once
+        config.AUDIO_DIR.mkdir(parents=True, exist_ok=True)
+        config.RECORDINGS_DIR.mkdir(parents=True, exist_ok=True)
+        voice = b"ID3" + b"v" * 400
+        (config.AUDIO_DIR / (tts.audio_name(a["norwegian"], "no") + ".mp3")).write_bytes(voice)
+        (config.AUDIO_DIR / (tts.audio_name(a["english"], "en") + ".mp3")).write_bytes(voice)
+        (config.RECORDINGS_DIR / (tts.rec_name(b["norwegian"]) + ".mp3")).write_bytes(b"ID3" + b"r" * 400)
+        self.assertEqual(tts.migrate_folder("Move"), 3)
+        self.assertEqual(tts.migrate_folder("Move"), 0)                    # only once
+        self.assertEqual(tts.synth("Move", a["norwegian"], "no"), voice)    # from the database, no network
+        flags = {r["id"]: r["audio"] for r in self.call("sentences", db="Move")[1]["rows"]}
+        self.assertEqual((flags[a["id"]], flags[b["id"]]["no"]), ({"no": True, "en": True}, True))
+        # practice, a star and a word
+        self.call("attempt", "POST", {"id": a["id"], "correct": True, "mode": "listen", "ms": 900}, db="Move")
+        self.call("attempt", "POST", {"id": b["id"], "correct": False, "mode": "read", "ms": 900}, db="Move")
+        self.assertEqual(self.call("bulk", "POST", {"ids": [b["id"]], "action": "star"}, db="Move")[0], 200)
+        with database.session("Move") as con:
+            con.execute("INSERT INTO words(key, headword, status, added_at, changed_at) VALUES('bil','bil','learning',1,1)")
+        # a backup has everything except voice audio; restoring keeps the voice audio of the database
+        self.assertEqual(self.call("backups/settings", "POST", {"every": "month"})[0], 400)
+        self.assertEqual(self.call("backups/settings", "POST", {"every": "week", "keep": 5})[1]["settings"], {"every": "week", "keep": 5})
+        f = self.call("backups/now", "POST", db="Move")[1]["file"]
+        c = sqlite3.connect(str(config.BACKUP_DIR / "Move" / f))
+        self.assertEqual([tuple(r) for r in c.execute("SELECT kind, COUNT(*) FROM audio GROUP BY kind")], [("rec", 1)])
+        self.assertEqual(c.execute("SELECT COUNT(*) FROM attempts").fetchone()[0], 2)
+        c.close()
+        self.call("attempt", "POST", {"id": a["id"], "correct": True, "mode": "listen", "ms": 900}, db="Move")
+        self.assertEqual(self.call("backups/restore", "POST", {"file": "../x.db"}, db="Move")[0], 404)
+        r = self.call("backups/restore", "POST", {"file": f}, db="Move")[1]
+        self.assertIn("before-restore", r["safety"])
+        with database.session("Move") as con:
+            self.assertEqual(con.execute("SELECT COUNT(*) FROM attempts").fetchone()[0], 2)
+            self.assertEqual(con.execute("SELECT COUNT(*) FROM audio").fetchone()[0], 3)
+        # progress on its own: export, reset, import again
+        prog = json.loads(self.get_raw("export/progress", db="Move"))
+        self.assertEqual((prog["kind"], len(prog["sentences"]), len(prog["words"])), ("norsk-trainer-progress", 2, 1))
+        r = self.call("progress/reset", "POST", {"words": True, "stars": True}, db="Move")[1]
+        self.assertEqual(r["answers"], 2)
+        st = self.call("stats", db="Move")[1]
+        self.assertEqual(st["attempts"], 0)
+        self.assertEqual(self.call("import/progress", "POST", raw=b"{}", db="Move")[0], 400)
+        r = self.call("import/progress", "POST", raw=json.dumps(prog).encode(), db="Move")[1]
+        self.assertEqual((r["sentences"], r["answers"], r["missing"], r["words"]), (2, 2, 0, 1))
+        r = self.call("import/progress", "POST", raw=json.dumps(prog).encode(), db="Move")[1]
+        self.assertEqual(r["answers"], 0)                                   # nothing counted twice
+        by_id = {x["id"]: x for x in self.call("sentences", db="Move")[1]["rows"]}
+        self.assertEqual((by_id[a["id"]]["attempts"], by_id[b["id"]]["starred"]), (1, 1))
+        # the database as one file, with or without progress, imported as a new database
+        full = self.get_raw("export/db", db="Move")
+        bare = self.get_raw("export/db", db="Move", progress="0", audio="0")
+        self.assertEqual(self.call("import/db", "POST", raw=b"not a db", filename="x.db")[0], 400)
+        n1 = self.call("import/db", "POST", raw=full, filename="Move.db")[1]["name"]
+        n2 = self.call("import/db", "POST", raw=bare, filename="Move (no progress).db")[1]["name"]
+        self.assertEqual(n1, "Move 2")
+        with database.session(n1) as con:
+            self.assertEqual(con.execute("SELECT COUNT(*) FROM attempts").fetchone()[0], 2)
+            self.assertEqual(con.execute("SELECT COUNT(*) FROM audio").fetchone()[0], 3)
+        with database.session(n2) as con:
+            self.assertEqual(con.execute("SELECT COUNT(*) FROM attempts").fetchone()[0], 0)
+            self.assertEqual([tuple(r) for r in con.execute("SELECT kind FROM audio")], [("rec",)])   # real recordings stay
+            self.assertEqual(con.execute("SELECT COUNT(*) FROM sentences").fetchone()[0], 3)
+        for n in (n1, n2):
+            self.call("dbs/delete", "POST", {"name": n})
 
     def test_audio_is_saved_per_voice(self):
         from norsk_trainer import tts
         old = tts.HAS_EDGE
         try:
             tts.HAS_EDGE = True
-            default = tts.audio_path("Hei", "no")
-            self.assertEqual(default, tts.audio_path("Hei", "no", "auto", "pernille"))   # files from older versions stay valid
-            self.assertNotEqual(default, tts.audio_path("Hei", "no", "auto", "finn"))
-            self.assertNotEqual(default, tts.audio_path("Hei", "no", "google"))
-            self.assertEqual(tts.audio_path("Hi", "en", "auto", "finn"), tts.audio_path("Hi", "en"))  # one English voice
+            default = tts.audio_name("Hei", "no")
+            self.assertEqual(default, tts.audio_name("Hei", "no", "auto", "pernille"))   # names from older versions stay valid
+            self.assertNotEqual(default, tts.audio_name("Hei", "no", "auto", "finn"))
+            self.assertNotEqual(default, tts.audio_name("Hei", "no", "google"))
+            self.assertEqual(tts.audio_name("Hi", "en", "auto", "finn"), tts.audio_name("Hi", "en"))  # one English voice
+            self.assertTrue({default, tts.audio_name("Hei", "no", "auto", "finn")} <= tts.all_audio_names("Hei", "no"))
         finally:
             tts.HAS_EDGE = old
 
@@ -327,16 +407,16 @@ class AppTest(unittest.TestCase):
         self.assertEqual((rows["Hva lager du?"]["level"], rows["Hva lager du?"]["tags"]), (3, ["peppa"]))
         self.assertTrue(rows["Hva lager du?"]["audio"]["no"])            # counts as saved audio for every voice
         self.assertFalse(rows["Tre? Du sa en."]["audio"]["no"])
-        self.assertEqual(tts.audio_path("Hva lager du?", "no", "auto", "finn"), tts.recording_path("Hva lager du?"))
-        self.assertEqual(tts.synth("Hva lager du?", "no", "google"), clip)  # no network needed
-        url = "%s/api/tts?%s" % (self.base, urllib.parse.urlencode({"text": "Hva lager du?", "lang": "no", "rec": "1"}))
+        self.assertEqual(tts.load("Pkg", "Hva lager du?", "no", "auto", "finn").name, tts.rec_name("Hva lager du?") + ".mp3")
+        self.assertEqual(tts.synth("Pkg", "Hva lager du?", "no", "google"), clip)  # no network needed
+        url = "%s/api/tts?%s" % (self.base, urllib.parse.urlencode({"text": "Hva lager du?", "lang": "no", "rec": "1", "db": "Pkg"}))
         with urllib.request.urlopen(url) as resp:
             self.assertEqual(resp.read(), clip)
-        miss = "%s/api/tts?%s" % (self.base, urllib.parse.urlencode({"text": "Tre? Du sa en.", "lang": "no", "rec": "1"}))
+        miss = "%s/api/tts?%s" % (self.base, urllib.parse.urlencode({"text": "Tre? Du sa en.", "lang": "no", "rec": "1", "db": "Pkg"}))
         with self.assertRaises(urllib.error.HTTPError):
             urllib.request.urlopen(miss)
-        tts.clear_cache()                                                  # the voice cache only
-        self.assertTrue(tts.recording_path("Hva lager du?").exists())
+        tts.clear_cache("Pkg")                                             # the voice audio only
+        self.assertTrue(tts.load("Pkg", "Hva lager du?", "no", rec_only=True))
 
     def test_anki_deck_export(self):
         import sqlite3
@@ -345,9 +425,10 @@ class AppTest(unittest.TestCase):
         self.new_db("Deck")
         rows = self.call("sentences", db="Deck")[1]["rows"]
         self.assertEqual(len(rows), 3)
-        config.AUDIO_DIR.mkdir(parents=True, exist_ok=True)
-        for r in rows[:2]:     # audio saved for two sentences; the third cannot be made (no network in tests)
-            tts.audio_path(r["norwegian"], "no", "google").write_bytes(b"ID3" + r["norwegian"].encode() + b"\0" * 400)
+        from norsk_trainer import database
+        with database.session("Deck") as con:    # audio saved for two sentences; the third cannot be made (no network in tests)
+            for r in rows[:2]:
+                tts.store(con, tts.audio_name(r["norwegian"], "no", "google"), "tts", b"ID3" + r["norwegian"].encode() + b"\0" * 400)
 
         def offline(*a, **k):
             raise RuntimeError("offline")

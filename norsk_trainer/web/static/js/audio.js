@@ -16,7 +16,7 @@ const AU = {
   },
   file(text, lang, rate, recOnly) {
     return new Promise((res, rej) => {
-      const a = new Audio('/api/tts?' + new URLSearchParams({text, lang, engine: P.engine, voice: P.voice, ...(recOnly ? {rec: '1'} : {})}));
+      const a = new Audio('/api/tts?' + new URLSearchParams({text, lang, db: S.db || '', engine: P.engine, voice: P.voice, ...(recOnly ? {rec: '1'} : {})}));
       a.playbackRate = rate; this.el = a; a.onended = a.onpause = () => res(); a.onerror = () => rej(new Error('audio')); a.play().catch(rej);
     });
   },
@@ -35,5 +35,5 @@ const AU = {
     catch { toast('This recording could not be played.', 'bad'); }
     btn?.classList.remove('playing');
   },
-  prefetch(text, lang) { if (text && P.engine !== 'browser') fetch('/api/tts?' + new URLSearchParams({text, lang, engine: P.engine, voice: P.voice})).catch(() => {}); }
+  prefetch(text, lang) { if (text && P.engine !== 'browser') fetch('/api/tts?' + new URLSearchParams({text, lang, db: S.db || '', engine: P.engine, voice: P.voice})).catch(() => {}); }
 };

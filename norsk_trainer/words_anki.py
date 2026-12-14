@@ -86,14 +86,12 @@ def _model(did, now):
 
 
 def _tts(text, opts):
-    p = tts.audio_path(text, "no", opts["engine"], opts["voice"])
-    if p.exists():
-        return p
+    """Saved (or newly made) voice audio of a text as a tts.Clip, None when it cannot be made."""
     try:
-        tts.synth(text, "no", opts["engine"], opts["voice"])
-        return p if p.exists() else None
+        data = tts.synth(opts["db"], text, "no", opts["engine"], opts["voice"])
     except Exception:
         return None
+    return tts.load(opts["db"], text, "no", opts["engine"], opts["voice"]) or tts.Clip(tts.audio_name(text, "no", opts["engine"], opts["voice"]), data)
 
 
 def _mark(sentence, forms):
@@ -143,14 +141,14 @@ def build(con, opts):
         if not audio:
             p = _tts(r["headword"], opts)
             if p:
-                files["nt-" + p.name] = p
+                files["nt-" + p.name] = p.data
                 audio = "[sound:nt-%s]" % p.name
         ex = W.sentences_with(con, forms, 1)["rows"] if opts["example"] else []
         ex_audio = ""
         if ex:
             p = _tts(ex[0]["norwegian"], opts)
             if p:
-                files["nt-" + p.name] = p
+                files["nt-" + p.name] = p.data
                 ex_audio = "[sound:nt-%s]" % p.name
         art = r["article"].split("/")[0] if r["article"] else ""
         vals = {"Word": html.escape(r["headword"], quote=False), "Article": html.escape(art, quote=False),

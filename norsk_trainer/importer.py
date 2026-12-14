@@ -198,7 +198,7 @@ def run_import(con, body):
         if clip in members and not clip.endswith("/"):
             data = pkg[0].read(clip)
             if len(data) > 200:
-                tts.save_recording(nor, data)   # also for duplicates: importing again adds the audio
+                tts.save_recording(con, nor, data)   # also for duplicates: importing again adds the audio
                 audio += 1
         eng = cell(r, mapping.get("english"))
         tags = norm_tags(cell(r, mapping.get("tags")))

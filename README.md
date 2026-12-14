@@ -135,13 +135,21 @@ Daily goal and streak, accuracy, minutes practised, due reviews, a 30-day activi
 * **Edge neural voices** (optional, `pip install edge-tts`): natural Pernille, Iselin and Finn voices.
 * **Browser voices**: work offline, quality depends on your device.
 
-Audio is saved in `norsk_data/audio/`, so each sentence is only downloaded once. Audio is saved separately for each voice, so switching voices never plays an old recording. Use "Generate audio" on the dashboard (or "Make audio" in the Library) to prepare everything in advance; after that practice works without internet. If no server audio is available the app falls back to your browser's voice automatically.
+Audio is saved inside the database file, so each sentence is only downloaded once and the database takes its audio along when you move it. Audio is saved separately for each voice, so switching voices never plays an old recording. Use "Generate audio" on the dashboard (or "Make audio" in the Library) to prepare everything in advance; after that practice works without internet. If no server audio is available the app falls back to your browser's voice automatically.
 
 The layout adapts to phones (bottom navigation, sentence cards in the Library, finger-sized buttons). By default the app only accepts connections from this computer (`HOST` in `norsk_trainer/config.py`), so a phone cannot reach it unless you change that setting.
 
 ## Your data
 
-Everything is stored in the `norsk_data/` folder next to the program: one `.db` file per database and the audio cache. Every database is backed up automatically once a day to `norsk_data/backups/<name>/` (the last 14 days are kept; the Settings page shows the latest one). To restore, close the app and copy a backup over the file in `norsk_data/databases/`, renamed to `<name>.db`. You can also download a copy with the **Backup** button on the Settings page. To keep your data somewhere else, set the environment variable `NORSK_DATA_DIR` to a folder before starting.
+Everything is stored in the `norsk_data/` folder next to the program. **Each database is one file** (`norsk_data/databases/<name>.db`) with everything in it: sentences, progress, My words, Anki decks, real recordings and voice audio. To move to another computer, that one file is enough: **Settings → Databases → Export** it, and on the other computer use **Import database** (or copy the file into its `databases` folder).
+
+* **Export** asks whether to include your progress and the voice audio. Without progress you get a clean copy to share or to start again; sentences, decks and real recordings are always included.
+* **Backups** (Settings → Backups): automatic every week (or every day, or off), the last 5 are kept (you can change both). They go to `norsk_data/backups/<name>/` and contain everything except voice audio, which is made again when needed, so they stay small. **Back up now** makes one at once, **Restore** puts one back (a copy of the current state is made first, and the voice audio of the database is kept).
+* **Progress** (Settings → Progress): **Export progress** saves the practice history, review schedule, stars and My words as a small `.json` file; **Import progress** adds it to a database with the same sentences (matched by their Norwegian text, answers are never counted twice). **Reset progress** starts again from zero (optionally also My words and stars); a backup is made first.
+
+Older versions kept audio in `norsk_data/audio/` and `norsk_data/recordings/`. At start-up that audio is copied into the databases once; afterwards those two folders are not used any more and can be deleted. The dictionary cache `norsk_data/dict_cache.sqlite3` can be deleted at any time.
+
+To keep your data somewhere else, set the environment variable `NORSK_DATA_DIR` to a folder before starting.
 
 Nothing leaves your computer except the text of a sentence when audio is created with Google or Edge, and microphone audio if you use speech recognition (handled by your browser).
 
@@ -179,7 +187,9 @@ norsk-trainer/
     ├── dictionary.py           reads Anki Card Generator's dictionaries (read only)
     ├── words.py                My words, vocabulary of the sentences, one-new-word sentences
     ├── words_anki.py           Anki deck of My words
-    ├── settings.py             server settings (dictionary folder) in norsk_data/settings.json
+    ├── settings.py             server settings (dictionary folder, backups) in norsk_data/settings.json
+    ├── backups.py              automatic and manual backups, restore
+    ├── transfer.py             export / import of databases and progress, reset progress
     ├── tts.py                  speech (Google / Edge), audio cache, background job
     ├── launcher.py             free-port check, server start, browser opening
     └── web/

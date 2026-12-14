@@ -75,6 +75,7 @@ def missing(req):
 @route("POST", r"/api/words/anki")
 def words_deck(req):
     opts = words_anki.parse_options(req.json())
+    opts["db"] = req.q.get("db")
     with req.session() as con:
         data, notes, cards = words_anki.build(con, opts)
     name = re.sub(r"[^\w\- ]+", "_", opts["name"].replace("::", " - ")).strip() or "words"

@@ -4,7 +4,7 @@ import time
 
 from .config import MASTERED_BOX
 from .database import row_dict
-from .tts import audio_path
+from . import tts
 
 
 def get_stats(con, engine="auto", voice="pernille"):
@@ -40,12 +40,13 @@ def get_stats(con, engine="auto", voice="pernille"):
         "SELECT level, COUNT(*) total, SUM(attempts>0) practiced, SUM(attempts) att, SUM(correct) ok, SUM(box>=%d) mastered "
         "FROM sentences GROUP BY level ORDER BY level" % MASTERED_BOX)]
     tags, audio_no, audio_en = {}, 0, 0
+    have = tts.names(con)
     for r in con.execute("SELECT norwegian, english, tags, attempts, correct, box FROM sentences"):
         for t in [x for x in r["tags"].split(",") if x]:
             e = tags.setdefault(t, {"tag": t, "total": 0, "att": 0, "ok": 0, "mastered": 0})
             e["total"] += 1; e["att"] += r["attempts"]; e["ok"] += r["correct"]; e["mastered"] += 1 if r["box"] >= MASTERED_BOX else 0
-        audio_no += audio_path(r["norwegian"], "no", engine, voice).exists()
-        audio_en += bool(r["english"]) and audio_path(r["english"], "en", engine, voice).exists()
+        audio_no += tts.has(have, r["norwegian"].strip(), "no", engine, voice)
+        audio_en += bool(r["english"].strip()) and tts.has(have, r["english"].strip(), "en", engine, voice)
     hardest = [row_dict(r) for r in con.execute(
         "SELECT * FROM sentences WHERE attempts>=2 AND 1.0*correct/attempts<0.75 "
         "ORDER BY 1.0*correct/attempts ASC, attempts DESC LIMIT 6")]

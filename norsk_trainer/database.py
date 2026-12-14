@@ -5,7 +5,7 @@ import re
 import sqlite3
 from contextlib import contextmanager
 
-from .config import BACKUP_DIR, BACKUP_KEEP, DB_DIR
+from .config import BACKUP_DIR, DB_DIR
 from .errors import ApiError
 
 SCHEMA = """
@@ -68,6 +68,16 @@ CREATE TABLE IF NOT EXISTS word_forms(
   PRIMARY KEY(form, key)
 );
 CREATE INDEX IF NOT EXISTS ix_wf_key ON word_forms(key);
+CREATE TABLE IF NOT EXISTS audio(
+  name TEXT PRIMARY KEY,           -- sha1 of the text and voice (tts.audio_name / tts.rec_name)
+  kind TEXT NOT NULL,              -- 'tts' (made by a voice) or 'rec' (real recording, cannot be made again)
+  data BLOB NOT NULL,              -- mp3
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS meta(
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS word_choice(
   form TEXT PRIMARY KEY,           -- "this form means that headword" (huset -> hus, not huse)
   key TEXT NOT NULL
@@ -158,37 +168,12 @@ def row_dict(r):
     return d
 
 
-def backup_all(keep=BACKUP_KEEP, today=None):
-    """Make today's backup of every database (once per day) and keep the newest `keep` of each.
-
-    Backups go to backups/<name>/<name>-YYYY-MM-DD.db. SQLite's backup API copies a consistent
-    snapshot even while the app is using the database. Returns the names that were backed up."""
-    day = (today or datetime.date.today()).isoformat()
-    made = []
-    for p in DB_DIR.glob("*.db"):
-        folder = BACKUP_DIR / p.stem
-        target = folder / ("%s-%s.db" % (p.stem, day))
-        if target.exists():
-            continue
-        folder.mkdir(parents=True, exist_ok=True)
-        tmp = target.with_suffix(".tmp")
-        try:
-            src, dst = sqlite3.connect(str(p)), sqlite3.connect(str(tmp))
-            try:
-                src.backup(dst)
-            finally:
-                dst.close()
-                src.close()
-            tmp.replace(target)
-            made.append(p.stem)
-        except sqlite3.Error:
-            tmp.unlink(missing_ok=True)   # a damaged database is skipped, the others are still backed up
-            continue
-        for old in sorted(folder.glob(p.stem + "-????-??-??.db"))[:-keep]:
-            old.unlink()
-    return made
+def backup_all(keep=None, today=None, every=None):
+    """Automatic backups (see backups.py)."""
+    from . import backups
+    return backups.backup_all(today=today, every=every, keep=keep)
 
 
 def list_backups(name):
-    folder = BACKUP_DIR / safe_name(name)
-    return [{"file": f.name, "size": f.stat().st_size} for f in sorted(folder.glob("*.db"), reverse=True)]
+    from . import backups
+    return backups.listing(name)

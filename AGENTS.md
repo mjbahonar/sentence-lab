@@ -35,16 +35,18 @@ NORSK_DATA_DIR=/tmp/nt-data python run.py --port 8801 --no-browser
 ```
 run.py, norsk_trainer/__main__.py   entry points -> launcher.main()
 norsk_trainer/
-  config.py        paths (DATA_DIR, DB_DIR, AUDIO_DIR, BACKUP_DIR, STATIC_DIR), constants, VERSION
+  config.py        paths (DATA_DIR, DB_DIR, BACKUP_DIR, STATIC_DIR; AUDIO_DIR / RECORDINGS_DIR only for moving old audio), constants, VERSION
   errors.py        ApiError(status, msg): raise it for any user-facing error; the handler turns it into JSON
   database.py      SCHEMA (CREATE IF NOT EXISTS, run on every connect = the migration mechanism), session(),
-                   create / rename / delete databases, row_dict(), daily backups
+                   create / rename / delete databases, row_dict()
   filters.py       build_where(params): the ONE filter used by library, bulk actions, export, practice, Anki
   sentences.py     list / add / edit, bulk actions, tags, CSV / JSON export, select_ids()
   importer.py      .xlsx reader (zip + XML, no openpyxl), CSV / TSV, Subtitle Studio .zip packages, column guessing, import with duplicate rules
   practice.py      session queue strategies, Leitner spaced repetition (INTERVALS, MASTERED_BOX in config)
   stats.py         dashboard numbers
-  tts.py           Google / Edge speech, disk cache, background audio job (AJOB)
+  tts.py           Google / Edge speech, audio stored in the database (table audio), background audio job (AJOB)
+  backups.py       automatic backups (settings backup_every / backup_keep), copy_db(), restore
+  transfer.py      export / import of a database file and of progress (.json), reset progress
   anki.py          Anki export: saved decks, note type + templates + card CSS, .apkg writer, HTML export, build job
   anki_html.py     the self-contained HTML study page (PAGE template with __TITLE__, __CSS__, __DATA__)
   dictionary.py    read-only lookups in Anki Card Generator's Lexin databases: entry HTML -> data, compounds
@@ -83,10 +85,20 @@ tests/test_app.py  end-to-end API tests against a real server
 * `word_forms(form, key)`: every written form of a saved word (copied from the dictionary when the word is saved), so sentences can be marked without the dictionary.
 * `word_choice(form, key)`: the user's choice of headword for an ambiguous form (*huset* -> *huse*).
 
+### Backups, moving data, progress (`backups.py`, `transfer.py`)
+
+* Backups: `backups/<name>/<name>-YYYY-MM-DD.db` (automatic, `backup_every` 'day' | 'week' | 'off', default week, `backup_keep` default 5) and `<name>-before-restore-…` / `<name>-before-reset-…` safety copies (last 3 kept). `copy_db(src, dst, voice_audio=False)` uses SQLite's backup API (safe while the app runs), then drops `tts` audio and VACUUMs. `restore` copies the current `tts` audio into the restored file so nothing has to be downloaded again.
+* `export_db(name, progress, voice_audio)`: a .db file; without progress `attempts`, the schedule columns, stars, My words and `anki_items` are cleared. `import_db` checks the SQLite header and `quick_check`, brings it to the current SCHEMA and adds it under a free name.
+* Progress file: `{"kind": "norsk-trainer-progress", "version": 1, sentences: [{norwegian, starred, attempts, correct, last_result, last_at, box, due_at, history: [[ts, correct, mode, ms, answer]]}], words, word_forms, word_choice}`. Import matches sentences by `textutil.dup_key(norwegian)`, adds answers not already there (same `ts` + `mode`), takes the schedule when its `last_at` is newer, ORs stars, keeps the newer `changed_at` of a word. Raise `PROGRESS_VERSION` when the format changes and keep reading older versions.
+* `reset_progress(name, words, stars)` always makes a `before-reset` backup first.
+
 ### Audio (`tts.py`)
 
-* `audio_path(text, lang, engine, voice)` is the cache file name. The default voice keeps the legacy name `sha1(lang|text)` so audio from old versions stays valid; other voices add `|voice`. Do not change this scheme.
-* `synth()` tries Edge then Google (when Edge is installed), writes atomically, and locks per file. Long jobs run in a thread with a status dict polled by the browser (`AJOB` for audio, `anki.JOB` for decks).
+* **A database is one file with everything in it**, audio included: table `audio(name, kind, data, created_at)`. `kind` is `tts` (made by a voice, may be deleted: `clear_cache(db)`, backups leave it out) or `rec` (a real recording, cannot be made again: never delete it).
+* `audio_name(text, lang, engine, voice)` is the row name. The default voice keeps the legacy name `sha1(lang|text)` (the file names of older versions); other voices add `|voice`. Do not change this scheme. `rec_name(text)` = `sha1("rec|" + text)`.
+* Every audio function takes the database name: `load(db, ...)` returns a `Clip` (`.name`, `.data`, `.read_bytes()`; a recording wins for Norwegian), `synth(db, ...)` returns bytes and stores new audio. For many sentences read `names(con)` once and test with `has(have, ...)`. The browser sends `db` with every `/api/tts` request.
+* `migrate_folder(db)` (run at start-up by `launcher.backup_loop`) copies matching files of the old `audio/` and `recordings/` folders into a database once (`meta` key `audio_folder_moved`); the folders are never deleted by the app.
+* `synth()` tries Edge then Google (when Edge is installed) and locks per (database, name). Long jobs run in a thread with a status dict polled by the browser (`AJOB` for audio, `anki.JOB` for decks).
 
 ## Anki export (`anki.py`)
 
@@ -134,7 +146,7 @@ Add a view: create `js/<view>.js` with `async function vName()` that renders int
 
 ## Testing and checking
 
-* **Real recordings (Subtitle Studio packages).** A `.zip` with one top-level `.csv` (`Norwegian, English, Tags, Level, Audio`) and the MP3s its `Audio` column names (`importer.read_package`; an `.xlsx` is told apart by `[Content_Types].xml`). On import every named clip is saved with `tts.save_recording(norwegian, bytes)` to `DATA_DIR/recordings/sha1("rec|" + text).mp3`, also for duplicates. `tts.audio_path(text, "no", ...)` returns that file when it exists, so every voice, practice, Anki and HTML export use it with no other change; `clear_cache()` never touches it. `/api/tts` is `no-cache` so a recording imported later replaces audio the browser already heard; `?rec=1` serves only a recording (404 otherwise), used by `AU.play` in browser-voice mode. The packages are written by Subtitle Studio (`nt_export.py` in the `sub-audio` repo) — keep the column names in step.
+* **Real recordings (Subtitle Studio packages).** A `.zip` with one top-level `.csv` (`Norwegian, English, Tags, Level, Audio`) and the MP3s its `Audio` column names (`importer.read_package`; an `.xlsx` is told apart by `[Content_Types].xml`). On import every named clip is saved with `tts.save_recording(con, norwegian, bytes)` as a `rec` row, also for duplicates. `tts.load(db, text, "no", ...)` returns it for every voice, so practice, Anki and HTML export use it with no other change; `clear_cache()` never touches it. `/api/tts` is `no-cache` so a recording imported later replaces audio the browser already heard; `?rec=1` serves only a recording (404 otherwise), used by `AU.play` in browser-voice mode. The packages are written by Subtitle Studio (`nt_export.py` in the `sub-audio` repo) — keep the column names in step.
 * `tests/test_app.py` sets `NORSK_DATA_DIR` to a temporary folder before importing the package, starts the server on a free port and calls the API with `urllib`. Network speech is not available in tests: write fake audio files with `tts.audio_path(...)` and replace `tts.synth` with a function that raises.
 * For UI changes, start the app with a temporary `NORSK_DATA_DIR`, create a database through the API (`POST /api/dbs`, `POST /api/import/preview`, `POST /api/import/commit`) and look at the page in a browser. Check light and dark theme and a phone-width layout (bottom navigation below 900 px).
 

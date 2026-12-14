@@ -378,14 +378,14 @@ def build_apkg(rows, opts, media):
     media: {(lang, text): Path or None} of saved audio. Returns (apkg bytes, notes, cards)."""
     now, ms = int(time.time()), int(time.time() * 1000)
     did = opts["deck_id"]
-    files = {}                       # media name in Anki -> Path on disk
+    files = {}                       # media name in Anki -> mp3 bytes
 
     def sound(lang, text):
         p = media.get((lang, text))
         if not p:
             return ""
         name = "nt-" + p.name
-        files[name] = p
+        files[name] = p.read_bytes()
         return "[sound:%s]" % name
 
     decks = {opts["name"]: did}      # full deck name -> id
@@ -514,7 +514,7 @@ def build_html(rows, opts, audio_src, embed=False, theme="auto"):
 
 
 def data_uri(p):
-    return "data:audio/mpeg;base64," + base64.b64encode(Path(p).read_bytes()).decode("ascii")
+    return "data:audio/mpeg;base64," + base64.b64encode(p.read_bytes()).decode("ascii")
 
 
 # ---------------------------------------------------------------- background job
@@ -525,19 +525,19 @@ _GUARD = threading.Lock()
 
 
 def _audio(text, lang, opts, state, tries=2):
-    """Saved audio file for this text, downloaded when missing. None when it cannot be made."""
-    p = tts.audio_path(text, lang, opts["engine"], opts["voice"])
-    if p.exists() and p.stat().st_size > 200:
+    """Saved audio (tts.Clip) for this text, downloaded when missing. None when it cannot be made."""
+    p = tts.load(opts["db"], text, lang, opts["engine"], opts["voice"])
+    if p:
         return p
     if state["offline"]:
         return None
     for attempt in range(tries):
         try:
-            tts.synth(text, lang, opts["engine"], opts["voice"])
+            data = tts.synth(opts["db"], text, lang, opts["engine"], opts["voice"])
             state["streak"] = 0
             JOB["downloaded"] += 1
             time.sleep(0.2)
-            return p
+            return tts.Clip(tts.audio_name(text, lang, opts["engine"], opts["voice"]), data)
         except Exception as e:
             JOB["message"] = str(getattr(e, "msg", e))[:200]
             if attempt + 1 < tries:
@@ -628,9 +628,12 @@ def status():
 
 def missing_audio(rows, opts):
     """How many sentences (and English texts, when wanted) have no saved audio yet."""
-    no = sum(1 for r in rows if r["norwegian"] and not tts.audio_path(r["norwegian"].strip(), "no", opts["engine"], opts["voice"]).exists())
+    from .database import session
+    with session(opts["db"]) as con:
+        have = tts.names(con)
+    no = sum(1 for r in rows if r["norwegian"] and not tts.has(have, r["norwegian"].strip(), "no", opts["engine"], opts["voice"]))
     en = sum(1 for r in rows if opts["en_audio"] and (r["english"] or "").strip()
-             and not tts.audio_path(r["english"].strip(), "en", opts["engine"], opts["voice"]).exists())
+             and not tts.has(have, r["english"].strip(), "en", opts["engine"], opts["voice"]))
     return no, en
 
 

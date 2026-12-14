@@ -7,8 +7,8 @@ import time
 import urllib.request
 import webbrowser
 
-from . import database
-from .config import DATA_DIR, DEFAULT_PORT, HOST, ensure_dirs
+from . import database, tts
+from .config import DATA_DIR, DB_DIR, DEFAULT_PORT, HOST, ensure_dirs
 from .tts import HAS_EDGE
 from .web import routes  # noqa: F401  (registers the API routes)
 from .web.handler import Handler, Server
@@ -42,6 +42,10 @@ def wait_until_reachable(url, seconds=4):
 def backup_loop():
     while True:
         try:
+            for p in DB_DIR.glob("*.db"):     # audio of the old audio/ and recordings/ folders -> databases (once)
+                n = tts.migrate_folder(p.stem)
+                if n:
+                    print("Moved %d audio files into the database %s" % (n, p.stem))
             database.backup_all()
         except Exception as e:  # never stop the app because of a backup problem
             print("Backup failed: %s" % e)
