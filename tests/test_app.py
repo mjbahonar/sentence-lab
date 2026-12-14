@@ -134,6 +134,8 @@ class AppTest(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.httpd.shutdown()
+        cls.httpd.server_close()
+        dictionary.close_cache()
 
     # --- helpers
     def call(self, path, method="GET", body=None, raw=None, **query):

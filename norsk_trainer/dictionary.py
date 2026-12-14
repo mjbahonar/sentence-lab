@@ -11,6 +11,7 @@ recorded pronunciation of each form).
 """
 import collections
 import html
+import json
 import re
 import sqlite3
 import threading
@@ -22,7 +23,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 from . import settings
-from .config import PROJECT_ROOT
+from .config import DATA_DIR, PROJECT_ROOT
 from .errors import ApiError
 
 GUESS = PROJECT_ROOT.parent / "Meaning-Ankidroid" / "Cache"   # Anki Card Generator next to this project
@@ -67,10 +68,16 @@ def folder():
     return GUESS if GUESS.is_dir() else None
 
 
+class _Con(sqlite3.Connection):
+    fname = ""                                  # the dictionary file name, part of the entry cache key
+
+
 @contextmanager
 def _open(path):
     try:
-        con = sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True, timeout=2, check_same_thread=False)
+        con = sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True, timeout=2,
+                              check_same_thread=False, factory=_Con)
+        con.fname = Path(path).name
     except sqlite3.Error as e:
         raise ApiError(503, "The dictionary file could not be opened: %s" % e)
     try:
@@ -121,6 +128,9 @@ def files():
         return list(_FILES["files"])
 
 
+_COUNTS = {}                            # (path, size, mtime) -> (headwords, has Persian)
+
+
 def status():
     f = folder()
     fs = files()
@@ -128,10 +138,15 @@ def status():
             "exists": bool(f and f.is_dir()), "files": [], "skipped": [{"name": n, "why": w} for n, w in _FILES["skipped"]]}
     for p in fs:
         try:
-            with _open(p) as db:
-                n = db.execute("SELECT COUNT(DISTINCT headword_key) FROM entries WHERE variant='bokmal'").fetchone()[0]
-                fa = db.execute("SELECT 1 FROM entries WHERE variant='bokmal-persian' LIMIT 1").fetchone() is not None
-            info["files"].append({"name": p.name, "words": n, "persian": fa, "size": p.stat().st_size})
+            st = p.stat()
+            sig = (str(p), st.st_size, st.st_mtime)
+            if sig not in _COUNTS:              # counting a big file takes most of a second: once per change
+                with _open(p) as db:
+                    n = db.execute("SELECT COUNT(DISTINCT headword_key) FROM entries WHERE variant='bokmal'").fetchone()[0]
+                    fa = db.execute("SELECT 1 FROM entries WHERE variant='bokmal-persian' LIMIT 1").fetchone() is not None
+                _COUNTS[sig] = (n, fa)
+            n, fa = _COUNTS[sig]
+            info["files"].append({"name": p.name, "words": n, "persian": fa, "size": st.st_size})
         except ApiError as e:
             info["files"].append({"name": p.name, "words": None, "error": e.msg})
     info["ok"] = bool(info["files"])
@@ -387,15 +402,68 @@ _CLOCK = threading.Lock()
 CACHE_SIZE = 8000
 
 
+# Parsing Lexin's HTML is slow (about 10 ms an entry), so parsed entries are also kept on disk in
+# DATA_DIR/dict_cache.sqlite3 (our own file, never the dictionary). An entry is parsed again when
+# Anki Card Generator saves it again (saved_at changes) or when PARSE_VERSION changes.
+PARSE_VERSION = 1
+CACHE_FILE = DATA_DIR / "dict_cache.sqlite3"
+_PC = {"con": None, "path": None}
+_PLOCK = threading.Lock()
+
+
+def _pcache():
+    if _PC["con"] is None or _PC["path"] != CACHE_FILE:
+        try:
+            CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
+            con = sqlite3.connect(str(CACHE_FILE), check_same_thread=False)
+            con.execute("PRAGMA synchronous=OFF")
+            if con.execute("PRAGMA user_version").fetchone()[0] != PARSE_VERSION:
+                con.execute("DROP TABLE IF EXISTS entry")
+                con.execute("PRAGMA user_version=%d" % PARSE_VERSION)
+            con.execute("CREATE TABLE IF NOT EXISTS entry(file TEXT, id INTEGER, saved TEXT, data TEXT, PRIMARY KEY(file, id))")
+            con.commit()
+        except sqlite3.Error:
+            con = False                         # no disk cache (read-only folder ...): work without it
+        _PC.update(con=con, path=CACHE_FILE)
+    return _PC["con"]
+
+
+def close_cache():
+    with _PLOCK:
+        if _PC["con"]:
+            _PC["con"].close()
+        _PC.update(con=None, path=None)
+
+
 def _entry(db, eid):
+    k = (db.fname, eid)
     with _CLOCK:
-        if eid in _CACHE:
-            _CACHE.move_to_end(eid)
-            return _CACHE[eid]
-    row = db.execute("SELECT html FROM entries WHERE id=?", (eid,)).fetchone()
-    e = parse_entry(zlib.decompress(row[0]).decode("utf-8", "replace")) if row else None
+        if k in _CACHE:
+            _CACHE.move_to_end(k)
+            return _CACHE[k]
+    e, saved = None, None
+    r = db.execute("SELECT saved_at FROM entries WHERE id=?", (eid,)).fetchone()
+    if r:
+        saved = str(r[0])
+        with _PLOCK:
+            pc = _pcache()
+            hit = pc and pc.execute("SELECT data FROM entry WHERE file=? AND id=? AND saved=?", k + (saved,)).fetchone()
+        if hit:
+            e = json.loads(hit[0])
+        else:
+            row = db.execute("SELECT html FROM entries WHERE id=?", (eid,)).fetchone()
+            e = parse_entry(zlib.decompress(row[0]).decode("utf-8", "replace")) if row else None
+            if e is not None:
+                with _PLOCK:
+                    pc = _pcache()
+                    if pc:
+                        try:
+                            pc.execute("INSERT OR REPLACE INTO entry VALUES(?,?,?,?)", k + (saved, json.dumps(e, ensure_ascii=False)))
+                            pc.commit()
+                        except sqlite3.Error:
+                            pass
     with _CLOCK:
-        _CACHE[eid] = e
+        _CACHE[k] = e
         while len(_CACHE) > CACHE_SIZE:
             _CACHE.popitem(last=False)
     return e

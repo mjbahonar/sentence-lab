@@ -116,7 +116,10 @@ async function vWords() {
   await loadVocab();
 }
 async function loadVocab(keep) {
-  const v = await api('words/vocab'); if (S.view !== 'words') return;
+  /* the first visit parses many dictionary entries (later visits use the cache in norsk_data) */
+  const slow = setTimeout(() => { const sp = $('#view .spinner') || $('#view .loading'); if (sp && S.view === 'words') sp.insertAdjacentHTML('afterend', '<p class="muted" style="text-align:center">Reading the dictionary for the first time. This takes a few seconds once; after that the page opens at once.</p>'); }, 1500);
+  let v; try { v = await api('words/vocab'); } finally { clearTimeout(slow); }
+  if (S.view !== 'words') return;
   if (!v.dict) return vWords();
   W.vocab = v; if (!keep) W.more = 150; drawWords(keep);
 }
