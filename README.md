@@ -200,7 +200,7 @@ norsk-trainer/
         │                       importing, practice, audio, anki, words
         └── static/
             ├── index.html
-            ├── css/            base, components, views, responsive
+            ├── css/            base, components, views, responsive, layout, theme-calm
             └── js/             util, state, audio, ui, shell, dashboard, practice_setup,
                                 practice_session, library, anki, words, import, settings, events, main
 ```

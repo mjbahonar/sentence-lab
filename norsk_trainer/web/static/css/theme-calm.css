@@ -1,0 +1,22 @@
+/* Theme "Calm": soft, low contrast. Only colours and fonts; the layout is in layout.css.
+   No pure white or near-black, low saturation. Right is a quiet green, wrong a quiet clay, learning a quiet ochre. */
+html[data-skin=calm]{
+  --snow:#f7f8f7; --paper:#f7f8f7; --panel:#f0f2f1; --mist:#e7eae8; --fill:#e7eae8; --fill-2:#dde2df;
+  --ink:#2c3331; --muted:#5b6361; --line:#e5e9e7; --glacier:#b4bdb8;
+  --fjord:#2f6b56; --fjord-2:#2f6b56; --on-fjord:#f7f8f7; --tint:#dae7e1;
+  --solid:#3a4643; --solid-2:#4a5753; --on-solid:#f7f8f7;
+  --rorbu:#9a4f45; --rorbu-tint:#f3e4e0; --birch:#356f50; --birch-tint:#dcebe1;
+  --amber:#7d5f20; --amber-tint:#f1e9d5; --sky:#42647a; --sky-tint:#e1e9ee;
+  --ch-ok:#84b299; --ch-bad:#d8a299; --ch-one:#a3bfcd; --ch-mid:#dcc48c; --ch-new:#d6dedb; --ch-far:#d6dcd9;
+  --display:'Segoe UI Variable Display','Segoe UI Variable','Segoe UI',system-ui,-apple-system,Roboto,Vazirmatn,sans-serif;
+  --body:'Segoe UI Variable Text','Segoe UI Variable','Segoe UI',system-ui,-apple-system,Roboto,Vazirmatn,sans-serif;
+}
+html[data-skin=calm][data-theme=dark]{
+  --snow:#1e2122; --paper:#1e2122; --panel:#232728; --mist:#2c3132; --fill:#2c3132; --fill-2:#373d3e;
+  --ink:#d2d7d5; --muted:#98a09e; --line:#2b3031; --glacier:#566060;
+  --fjord:#8abfa8; --fjord-2:#8abfa8; --on-fjord:#1e2122; --tint:#2c3d37;
+  --solid:#c3cac7; --solid-2:#d2d7d5; --on-solid:#1e2122;
+  --rorbu:#dba197; --rorbu-tint:#3e302e; --birch:#92c7a8; --birch-tint:#2b3d33;
+  --amber:#d3b982; --amber-tint:#3a3529; --sky:#a3bfce; --sky-tint:#2c383e;
+  --ch-ok:#6d9c82; --ch-bad:#a9776e; --ch-one:#62808e; --ch-mid:#a58f5f; --ch-new:#3f4846; --ch-far:#3c4443;
+}

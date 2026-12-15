@@ -57,7 +57,7 @@ norsk_trainer/
   web/handler.py   ThreadingHTTPServer + request dispatch, origin checks, JSON / Raw responses
   web/router.py    @route(method, regex), Req (query, json(), session()), Raw (non-JSON responses)
   web/routes/      system, databases, sentences, importing, practice, audio, anki, words
-  web/static/      index.html, css/ (base tokens, components, views, responsive), js/ (see below)
+  web/static/      index.html, css/ (base tokens, components, views, responsive, layout, theme-calm), js/ (see below)
 tests/test_app.py  end-to-end API tests against a real server
 ```
 
@@ -143,6 +143,8 @@ Load order (from `index.html`): `util, state, audio, ui, shell, dashboard, pract
 * `ui.js`: `toast`, `modal({title, body, actions, onOpen})` (Promise; an action with `collect(el)` returns its value or `false` to keep the dialog open), `askText`, `askLevel`, `confirmBox`.
 
 Add a view: create `js/<view>.js` with `async function vName()` that renders into `#view` and registers handlers with `Object.assign(ACT, {...})`; add it to `NAV` (state.js), `TITLES` and the `route()` map (shell.js) and a `<script>` tag before `events.js`. Use the existing CSS classes (`card`, `btn`, `seg`, `chip`, `mode`, `tbl`, `pill`, `switch`, `f`, `hint`) and the design tokens in `css/base.css` (`--fjord`, `--rorbu`, `--birch`, `--amber`, `--paper`, `--line`, ...); dark mode is `html[data-theme=dark]`.
+
+Themes: `P.skin` (`SKINS` in state.js) sets `html[data-skin]`; light/dark (`P.theme` → `html[data-theme]`) is separate. All themes share one layout, `css/layout.css` (rail | foldable side panel | work area); a theme changes only colours and fonts. `classic` is the tokens in base.css, `calm` is `css/theme-calm.css`. A view with options renders `cols(fold(id, title, body), work)` (ui.js). Use the CSS variables, never fixed colours, and the `--ch-*` ones for charts. Style rules: `--fjord` / `--tint` only for selected, active or playing; one filled button (`--solid`) per screen; green (`--birch`) = right, clay (`--rorbu`) = wrong or delete, ochre (`--amber`) = learning, each as text on its `-tint`; soft fills and thin lines, no outlined boxes, shadows or gradients. Keep text contrast at 4.5:1 or more. To add a theme: a `SKINS` entry, `css/theme-<id>.css` with all tokens for light and dark, linked in index.html, and `.sk-<id>` preview colours in components.css.
 
 ## Testing and checking
 

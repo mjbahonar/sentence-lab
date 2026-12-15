@@ -5,6 +5,23 @@ function toast(msg, type = '') {
   const t = document.createElement('div'); t.className = 'toast ' + type; t.textContent = msg; $('#toasts').appendChild(t);
   setTimeout(() => t.classList.add('out'), 3400); setTimeout(() => t.remove(), 3900);
 }
+/* ---- page layout: side panel with the options | work area */
+/* Replace the page and keep the side panel where it was scrolled to. */
+function putView(html) {
+  const top = $('#view .panel')?.scrollTop || 0; $('#view').innerHTML = html;
+  const p = $('#view .panel'); if (p) p.scrollTop = top;
+}
+const cols = (panel, work) => `<div class="ws"><aside class="panel" aria-label="Options">${panel}</aside><div class="work">${work}</div></div>`;
+/* A section of the side panel that folds; open or closed is remembered. In narrow windows sections start closed. */
+function fold(id, title, body, {extra = '', open = true} = {}) {
+  const saved = LS.get('folds', {})[id], on = saved === undefined ? open && !matchMedia('(max-width:900px)').matches : saved;
+  return `<section class="fold ${on ? '' : 'closed'}"><div class="foldh"><h3><button data-act="fold" data-id="${id}" aria-expanded="${on}">${ic('chevron', 14)}<span>${title}</span></button></h3>${extra}</div><div class="foldb">${body}</div></section>`;
+}
+ACT.fold = b => {
+  const closed = b.closest('.fold').classList.toggle('closed'), f = LS.get('folds', {});
+  f[b.dataset.id] = !closed; LS.set('folds', f); b.setAttribute('aria-expanded', !closed);
+};
+
 function modal({title, body, actions = [], wide = false, onOpen}) {
   return new Promise(resolve => {
     const el = document.createElement('div'); el.className = 'overlay';

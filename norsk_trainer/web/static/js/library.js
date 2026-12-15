@@ -9,14 +9,16 @@ async function vLibrary() {
   const [t, st] = await Promise.all([api('tags'), api('stats')]); S.tags = t.tags; L.stats = st;
   const chips = [['', 'All', st.total], ['new', 'New', st.new], ['learning', 'Learning', st.learning], ['mastered', 'Mastered', st.mastered], ['due', 'Due', st.due], ['missed', 'Missed', st.missed], ['starred', 'Starred', st.starred]];
   const lv = v => `<option value="">${v}</option>` + [...Array(10)].map((_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('');
-  $('#view').innerHTML = `<div class="statusbar" id="lstat">${chips.map(c => `<button class="chip ${L.status === c[0] ? 'on' : ''}" data-act="lstatus" data-v="${c[0]}">${c[1]} ${c[2]}</button>`).join('')}</div>
-   <div class="toolbar"><div class="grow">${ic('search', 18)}<input class="input" id="lq" data-inp="libq" placeholder="Search Norwegian, English or tags" value="${esc(L.q)}"></div>
-     <label class="row" style="gap:6px">Level<select data-chg="lib" data-k="lmin">${lv('min')}</select>–<select data-chg="lib" data-k="lmax">${lv('max')}</select></label>
-     <select data-chg="lib" data-k="tags"><option value="">All topics</option>${S.tags.map(x => `<option value="${esc(x.tag)}">${esc(x.tag)} (${x.n})</option>`).join('')}</select>
-     <select class="only-phone" data-chg="libsort" aria-label="Sort by">${LSORTS.map(o => `<option value="${o[0]}" ${L.sort + ':' + L.dir === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>
-     <button class="btn primary" data-act="addsent">${ic('plus', 16)} Add sentence</button>
+  const stat = `<div class="statusbar" id="lstat">${chips.map(c => `<button class="chip ${L.status === c[0] ? 'on' : ''}" data-act="lstatus" data-v="${c[0]}"><span>${c[1]}</span><span class="n">${c[2]}</span></button>`).join('')}</div>`;
+  const search = `<div class="grow">${ic('search', 18)}<input class="input" id="lq" data-inp="libq" placeholder="Search Norwegian, English or tags" value="${esc(L.q)}"></div>`;
+  const level = `<label class="row" style="gap:6px">Level<select data-chg="lib" data-k="lmin">${lv('min')}</select>–<select data-chg="lib" data-k="lmax">${lv('max')}</select></label>`;
+  const topic = `<select data-chg="lib" data-k="tags" aria-label="Topic"><option value="">All topics</option>${S.tags.map(x => `<option value="${esc(x.tag)}">${esc(x.tag)} (${x.n})</option>`).join('')}</select>`;
+  const sort = `<select data-chg="libsort" aria-label="Sort by">${LSORTS.map(o => `<option value="${o[0]}" ${L.sort + ':' + L.dir === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>`;
+  const tools = `<button class="btn primary" data-act="addsent">${ic('plus', 16)} Add sentence</button>
      <button class="btn" data-act="ankiall" title="Make an Anki deck from the sentences shown">${ic('cards', 16)} Anki deck</button>
-     <a class="btn" id="expcsv" href="#">${ic('download', 16)} Export CSV</a></div><div id="libBody"></div>`;
+     <a class="btn" id="expcsv" href="#">${ic('download', 16)} Export CSV</a>`;
+  $('#view').innerHTML = cols(`<div class="psearch">${search}</div>` + fold('l-status', 'Show', stat) + fold('l-filter', 'Filter and sort', `<div class="fgrid">${level}<label class="f">Topic${topic}</label><label class="f">Sort by${sort}</label></div>`),
+      `<div class="toolbar">${tools}</div><div id="libBody"></div>`);
   $$('[data-chg=lib]').forEach(e => e.value = L[e.dataset.k] ?? '');
   await loadLib();
 }

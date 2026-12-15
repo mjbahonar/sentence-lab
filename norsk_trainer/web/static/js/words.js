@@ -138,7 +138,7 @@ function drawWords(keep) {
   const known = ws.filter(w => w.status === 'known').length, learning = ws.filter(w => w.status === 'learning').length;
   const missing = v.unknown.filter(u => !u.name && !u.parts).length;
   const s0 = cnt('0'), s1 = cnt('1'), s2 = cnt('2'), s3 = v.sentences - s0 - s1 - s2;
-  const seg = [['0', 'All words known', s0, 'birch'], ['1', '1 new word', s1, 'fjord'], ['2', '2 new words', s2, 'amber'], ['3', '3 or more', s3, 'rorbu']];
+  const seg = [['0', 'All words known', s0, 'ch-ok'], ['1', '1 new word', s1, 'ch-one'], ['2', '2 new words', s2, 'ch-mid'], ['3', '3 or more', s3, 'ch-far']];
   const top = `<div class="stats" style="margin-top:0">
       <div class="stat">${ic('book')}<b>${ws.filter(w => w.sentences).length}</b><span>words in your sentences</span></div>
       <div class="stat">${ic('check')}<b>${known}</b><span>known</span></div>
@@ -150,12 +150,12 @@ function drawWords(keep) {
       <div class="wlegend">${seg.map(s => `<span><i style="background:var(--${s[3]})"></i>${s[1]} <b>${s[2]}</b></span>`).join('')}</div>
       <div class="row" style="margin-top:12px"><button class="btn primary" data-act="wiplus" data-n="1" ${s1 ? '' : 'disabled'}>${ic('play', 16)} Practise the ${s1} with one new word</button><button class="btn" data-act="wiplus" data-n="0" ${s0 ? '' : 'disabled'}>Review the ${s0} I fully understand</button></div></div>`;
   if (!keep || !$('#wlist')) {
-    $('#view').innerHTML = `<div id="wtop">${top}</div>
-      <div class="toolbar wtool"><div class="grow">${ic('search', 18)}<input class="input" data-inp="wq" placeholder="Search words, forms or meanings" value="${esc(W.q)}"></div>
-        <div class="seg" id="wtabs">${WTABS.map(t => `<button class="${W.tab === t[0] ? 'on' : ''}" data-act="wtab" data-v="${t[0]}">${t[1]}</button>`).join('')}</div>
-        <span class="wfa">${faBtn()}</span><button class="btn" data-act="wanki">${ic('cards', 16)} Anki deck</button></div>
-      <div id="wlist"></div>
-      <p class="muted wdictline">${ic('book', 15)} Dictionary: ${W.status.files.map(f => `${esc(f.name)} (${(f.words || 0).toLocaleString()} words)`).join(', ')} · <a href="#" data-act="wchange">change folder</a> · <a href="#" data-act="dictoff">turn the dictionary off</a></p>`;
+    const search = `<div class="grow">${ic('search', 18)}<input class="input" data-inp="wq" placeholder="Search words, forms or meanings" value="${esc(W.q)}"></div>`;
+    const tabs = `<div class="seg" id="wtabs">${WTABS.map(t => `<button class="${W.tab === t[0] ? 'on' : ''}" data-act="wtab" data-v="${t[0]}">${t[1]}</button>`).join('')}</div>`;
+    const fa = `<span class="wfa">${faBtn()}</span>`, deck = `<button class="btn" data-act="wanki">${ic('cards', 16)} Anki deck</button>`;
+    const dict = `<p class="muted wdictline">${ic('book', 15)} Dictionary: ${W.status.files.map(f => `${esc(f.name)} (${(f.words || 0).toLocaleString()} words)`).join(', ')} · <a href="#" data-act="wchange">change folder</a> · <a href="#" data-act="dictoff">turn the dictionary off</a></p>`;
+    $('#view').innerHTML = cols(`<div class="psearch">${search}</div>` + fold('w-show', 'Show', tabs) + fold('w-persian', 'Persian meanings', `<div class="row">${fa}<span class="muted">Show or hide Persian</span></div>`) + fold('w-dict', 'Dictionary', dict, {open: false}),
+        `<div id="wtop">${top}</div><div class="toolbar wtool">${deck}</div><div id="wlist"></div>`);
   } else $('#wtop').innerHTML = top;
   drawWordList();
 }

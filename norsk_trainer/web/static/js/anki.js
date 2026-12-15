@@ -34,13 +34,8 @@ async function vAnki() {
   }
   A.pvTheme = A.pvTheme || document.documentElement.dataset.theme;
   const lv = v => `<option value="">${v}</option>` + [...Array(10)].map((_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('');
-  $('#view').innerHTML = `<div class="anki">
-    <div class="akcol">
-      <section class="card"><div class="row" style="justify-content:space-between;margin-bottom:12px"><h3 style="margin:0">Your decks</h3><button class="btn sm primary" data-act="ak-new">${ic('plus', 15)} New deck</button></div><div id="akDecks" class="decklist"></div></section>
-      <section class="card" id="akForm"></section>
-    </div>
-    <div class="akcol">
-      <section class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Sentences</h3><span class="muted" id="akSelInfo"></span></div>
+  const newDeck = `<button class="btn sm primary" data-act="ak-new">${ic('plus', 15)} New deck</button>`;
+  const work = `<section class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Sentences</h3><span class="muted" id="akSelInfo"></span></div>
         <div class="toolbar" style="margin:12px 0 8px"><div class="grow">${ic('search', 18)}<input class="input" data-inp="akq" placeholder="Search" value="${esc(A.q)}"></div>
           <select data-chg="akf" data-k="tags"><option value="">All topics</option>${S.tags.map(x => `<option value="${esc(x.tag)}">${esc(x.tag)} (${x.n})</option>`).join('')}</select>
           <label class="row" style="gap:6px">Level<select data-chg="akf" data-k="lmin">${lv('min')}</select>–<select data-chg="akf" data-k="lmax">${lv('max')}</select></label>
@@ -49,10 +44,10 @@ async function vAnki() {
         <div id="aprog"></div><div id="akList"></div></section>
       <section class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">Card preview</h3>
         <div class="seg" id="akPvTheme">${[['light', 'Light'], ['dark', 'Dark']].map(t => `<button data-act="ak-pvtheme" data-v="${t[0]}" class="${A.pvTheme === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div></div>
-        <p class="hint" id="akPvNote" style="margin-bottom:8px"></p><iframe id="akPreview" title="Card preview" class="akpreview"></iframe></section>
-    </div></div>
-    <div class="buildbar"><div><b id="akSum">–</b><div class="hint" id="akSumSub"></div></div><span style="flex:1"></span>
+        <p class="hint" id="akPvNote" style="margin-bottom:8px"></p><iframe id="akPreview" title="Card preview" class="akpreview"></iframe></section>`;
+  const build = `<div class="buildbar"><div><b id="akSum">–</b><div class="hint" id="akSumSub"></div></div><span style="flex:1"></span>
       <button class="btn primary lg" data-act="ak-build" id="akBuild">${ic('cards', 18)} Build</button></div>`;
+  $('#view').innerHTML = cols(fold('a-decks', 'Your decks', '<div id="akDecks" class="decklist"></div>', {extra: newDeck}) + fold('a-form', 'Deck settings', '<div id="akForm"></div>'), work + build);
   $$('[data-chg=akf]').forEach(e => e.value = A[e.dataset.k] ?? '');
   drawDecks(); drawForm(); await loadAk();
 }

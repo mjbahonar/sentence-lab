@@ -76,3 +76,15 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;paddi
 #toasts{position:fixed;right:16px;bottom:16px;display:grid;gap:8px;z-index:60}
 .toast{background:var(--ink);color:var(--snow);padding:11px 16px;border-radius:10px;max-width:360px;transition:opacity .4s}
 .toast.bad{background:var(--rorbu);color:#fff}.toast.ok{background:var(--birch);color:#fff}.toast.out{opacity:0}
+/* theme picker (Settings): a small drawing of each theme in its own colours */
+.skins{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:10px;margin-bottom:12px;max-width:340px}
+.skin{display:grid;gap:2px;text-align:left;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--paper);cursor:pointer}
+.skin small{color:var(--muted);font-size:12.5px;line-height:1.35}
+.skin.on{border-color:var(--fjord);background:var(--tint)}
+.skpic{display:grid;height:52px;border-radius:6px;overflow:hidden;margin-bottom:6px;border:1px solid var(--line)}
+.skpic{grid-template-columns:14% 32% 1fr;border:0;--a:#1b5a8a;--t:#dfebf5;--p:#f2f6f9;--s:#fafbfc}
+.sk-calm{--a:#3a4643;--t:#dae7e1;--p:#eceeed;--s:#f7f8f7}
+html[data-theme=dark] .skpic{--a:#7fbfe6;--t:#1b3a50;--p:#1a2a37;--s:#111c26}
+html[data-theme=dark] .sk-calm{--a:#c3cac7;--t:#2c3d37;--p:#282d2e;--s:#1e2122}
+.skpic i{background:var(--p);display:block}.skpic i:first-child{background:var(--t)}
+.skpic i:last-child{background:linear-gradient(var(--a),var(--a)) 10px 10px/34px 9px no-repeat,linear-gradient(var(--t),var(--t)) 10px 28px/60% 7px no-repeat,var(--s)}

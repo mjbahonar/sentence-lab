@@ -1,17 +1,26 @@
 /* Design tokens, reset, page layout */
 :root{
-  --snow:#edf1f4; --paper:#ffffff; --mist:#f4f7f9; --ink:#0e2433; --muted:#5a7080; --line:#d9e3ea;
-  --fjord:#12507f; --fjord-2:#0c3d63; --glacier:#5fa8d3; --tint:#e3eff8;
-  --rorbu:#b8312f; --rorbu-tint:#f9e6e5; --birch:#2e8b6a; --birch-tint:#e1f2ea; --amber:#d9962b; --amber-tint:#fbefd8;
-  --on-fjord:#ffffff;
+  --snow:#fafbfc; --paper:#ffffff; --panel:#f2f6f9; --mist:#e9eff4; --fill:#e9eff4; --fill-2:#dce6ed;
+  --ink:#1d3342; --muted:#566b7a; --line:#e4ebf0; --glacier:#8fb6d0;
+  --fjord:#12507f; --fjord-2:#0c3d63; --on-fjord:#ffffff; --tint:#dfebf5;      /* the accent: selected, active, playing */
+  --solid:#1b5a8a; --solid-2:#12507f; --on-solid:#ffffff;                      /* the one filled button */
+  --rorbu:#ab4540; --rorbu-tint:#f8e8e6; --birch:#2a7558; --birch-tint:#e0f1e9;  /* wrong, right */
+  --amber:#87600f; --amber-tint:#f8edd5; --sky:#1b5a8a; --sky-tint:#e2edf6;      /* learning, new */
+  /* charts and legends */
+  --ch-ok:#6cb698; --ch-bad:#dd9089; --ch-one:#85b3d3; --ch-mid:#e6bf78; --ch-new:#cddce7; --ch-far:#d6e0e7;
   --display:'Bricolage Grotesque','Segoe UI',system-ui,sans-serif;
   --body:'Atkinson Hyperlegible','Segoe UI',system-ui,-apple-system,Roboto,sans-serif;
+  --bar:56px; color-scheme:light;
 }
 html[data-theme=dark]{
-  --snow:#0a141d; --paper:#112230; --mist:#16293a; --ink:#e8f0f6; --muted:#8ea6b8; --line:#243a4c;
-  --fjord:#6bb7e6; --fjord-2:#9bd0f0; --glacier:#3f86b3; --tint:#16344b;
-  --rorbu:#ef7c78; --rorbu-tint:#3a1f21; --birch:#58c79e; --birch-tint:#16342b; --amber:#efb458; --amber-tint:#3a2e16;
-  --on-fjord:#06202f;
+  --snow:#111c26; --paper:#15232f; --panel:#15232f; --mist:#1e2f3d; --fill:#1e2f3d; --fill-2:#283c4c;
+  --ink:#d9e4ec; --muted:#8ea6b8; --line:#20313f; --glacier:#4a6f88;
+  --fjord:#7fbfe6; --fjord-2:#9bd0f0; --on-fjord:#06202f; --tint:#1b3a50;
+  --solid:#7fbfe6; --solid-2:#9bd0f0; --on-solid:#06202f;
+  --rorbu:#eb9690; --rorbu-tint:#3b2729; --birch:#76c9a6; --birch-tint:#1b3a32;
+  --amber:#e3b768; --amber-tint:#393121; --sky:#8cc3e6; --sky-tint:#1d3648;
+  --ch-ok:#559f82; --ch-bad:#b86e69; --ch-one:#4f86aa; --ch-mid:#b9924e; --ch-new:#2d4455; --ch-far:#2a3d4b;
+  color-scheme:dark;
 }
 *{box-sizing:border-box}
 html,body{margin:0}

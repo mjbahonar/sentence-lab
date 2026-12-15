@@ -6,16 +6,12 @@
   .nav{display:flex;width:100%;justify-content:space-around}
   .nav a{flex-direction:column;gap:2px;font-size:12px;padding:6px 8px}
   .main{padding-bottom:96px}
-  .hero{grid-template-columns:1fr}
-  .setup{grid-template-columns:1fr}
   #toasts{bottom:78px;left:16px}
   .buildbar{bottom:76px}
   .nav a{padding:6px 4px}
 }
 /* Phones */
-.only-phone{display:none}
 @media (max-width:640px){
-  .only-phone{display:block}
   select,.f{max-width:100%;min-width:0}
   .main{padding-left:12px;padding-right:12px}
   .top{margin-bottom:14px}

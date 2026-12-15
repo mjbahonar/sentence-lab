@@ -1,19 +1,10 @@
 /* Styles for the individual views */
 /* dashboard */
 .hero{display:grid;grid-template-columns:1fr minmax(220px,300px);gap:28px;align-items:center;padding:28px;background:var(--fjord);border-color:var(--fjord);color:var(--on-fjord);border-radius:20px}
-html[data-theme=dark] .hero{background:var(--tint);border-color:var(--line);color:var(--ink)}
 .hero h2{font-size:clamp(34px,5vw,54px);margin-bottom:8px}
 .hero p{opacity:.88;max-width:46ch;margin-bottom:18px}
-.hero .btn{border-color:transparent}
-.hero .btn.primary{background:#fff;color:var(--fjord)}
-html[data-theme=dark] .hero .btn.primary{background:var(--fjord);color:var(--on-fjord)}
-.hero .btn:not(.primary){background:rgba(255,255,255,.16);color:inherit}
 .goal{display:grid;gap:8px}
 .goal b{font:700 38px var(--display)}
-.goal .bar{background:rgba(255,255,255,.22);height:10px}
-.goal .bar>i{background:#fff}
-html[data-theme=dark] .goal .bar{background:var(--line)}
-html[data-theme=dark] .goal .bar>i{background:var(--fjord)}
 .tbl{width:100%;border-collapse:collapse}
 .tbl th{text-align:left;font-size:14px;color:var(--muted);font-weight:700;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
 .tbl td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
@@ -54,7 +45,6 @@ html[data-theme=dark] .goal .bar>i{background:var(--fjord)}
 .steps{display:grid;gap:14px;max-width:880px}
 .maprow{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
 /* practice */
-.setup{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:start}
 .modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
 .mode{display:grid;gap:4px;text-align:left;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--paper);cursor:pointer}
 .mode:hover{border-color:var(--glacier)}
@@ -93,8 +83,6 @@ html[data-theme=dark] .goal .bar>i{background:var(--fjord)}
 .summary{max-width:760px;margin:0 auto;display:grid;gap:16px}
 .bigpct{font:700 64px var(--display);line-height:1}
 /* Anki view */
-.anki{display:grid;grid-template-columns:minmax(300px,400px) minmax(0,1fr);gap:16px;align-items:start}
-.akcol{display:grid;gap:16px;min-width:0}
 .decklist{display:grid;gap:8px;max-height:420px;overflow:auto;padding:2px}
 .deckitem{display:grid;gap:8px;text-align:left;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--paper);cursor:pointer;color:var(--ink);transition:border-color .15s,box-shadow .15s,transform .15s}
 .deckitem:hover{border-color:var(--glacier);box-shadow:0 6px 18px -10px rgba(14,36,51,.35)}
@@ -206,7 +194,6 @@ mark{background:var(--amber-tint);color:inherit;border-radius:3px;padding:0 2px}
 .wst:hover{border-color:var(--glacier);color:var(--ink)}
 .wst.on.l{background:var(--amber);border-color:var(--amber);color:#fff}
 .wst.on.k{background:var(--birch);border-color:var(--birch);color:#fff}
-html[data-theme=dark] .wst.on{color:#0a141d}
 .wchips{gap:6px;margin-top:12px}
 .wcomp{display:grid;gap:6px}
 .wcomp a{color:var(--fjord)}
