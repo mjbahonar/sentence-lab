@@ -8,20 +8,22 @@ const ANKI_TYPES = [
   ['read', 'Read', 'eye', 'Front: Norwegian text', 'Back: English text and audio', false]
 ];
 const AK_DEFAULTS = {types: ['listen', 'translate'], order: 'sequential', subdecks: 'none', en_audio: false, formats: ['apkg'], footer: '', footer_front: false};
-const A = {decks: [], form: null, q: '', tags: '', lmin: '', lmax: '', status: '', inDeck: '', page: 1, size: 50,
+const A = {decks: [], form: null, q: '', tags: [], tag_mode: 'any', lmin: '', lmax: '', status: '', inDeck: '', page: 1, size: 50,
   sel: new Set(), all: false, data: null, pv: null, pvTheme: null, saveTimer: null, saving: null};
-const akFilter = () => ({q: A.q, tags: A.tags, lmin: A.lmin, lmax: A.lmax, status: A.status, ...(A.form && A.inDeck ? {anki_deck: A.form.id, anki_in: A.inDeck} : {})});
+const akFilter = () => ({q: A.q, ...topicParams(A), lmin: A.lmin, lmax: A.lmax, status: A.status, ...(A.form && A.inDeck ? {anki_deck: A.form.id, anki_in: A.inDeck} : {})});
 const akTarget = () => A.all ? {all_matching: true, filter: akFilter()} : {ids: [...A.sel]};
 const akCount = () => A.all ? (A.data ? A.data.total : 0) : A.sel.size;
-const akEngine = () => ({engine: P.engine === 'browser' ? 'auto' : P.engine, voice: P.voice});
+const akEngine = audioEngine;
 const akRemember = () => { const m = LS.get('ankiDeck', {}); m[S.db] = A.form ? A.form.id : null; LS.set('ankiDeck', m); };
 const akOpen = d => { A.form = d ? {id: d.id, name: d.name, settings: {...AK_DEFAULTS, ...d.settings}} : null; A.formDb = S.db; akRemember(); };
 const akBody = () => ({name: A.form.name, deck_id: A.form.id, ...A.form.settings});
 
 /* Library hands over its selection (ids) or its filter (all matching). */
-function openAnki(target) {
+async function openAnki(target) {
+  const f = target.filter;
+  if (f && (f.anki_deck || f.audio)) target = {ids: (await api('bulk', {method: 'POST', body: {action: 'ids', ...target}})).ids, filter: {...f, anki_deck: '', audio: ''}};   /* filters this page does not have: hand over the sentences themselves */
   A.sel = new Set(target.ids || []); A.all = !!target.all_matching; A.page = 1;
-  if (target.filter) Object.assign(A, {q: target.filter.q || '', tags: target.filter.tags || '', lmin: target.filter.lmin || '', lmax: target.filter.lmax || '', status: target.filter.status || '', inDeck: ''});
+  if (f) Object.assign(A, {q: f.q || '', tags: f.tags ? f.tags.split(',') : [], tag_mode: f.tag_mode || 'any', lmin: f.lmin || '', lmax: f.lmax || '', status: f.status || '', inDeck: ''});
   go('anki');
 }
 
@@ -37,11 +39,11 @@ async function vAnki() {
   const newDeck = `<button class="btn sm primary" data-act="ak-new">${ic('plus', 15)} New deck</button>`;
   const work = `<section class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Sentences</h3><span class="muted" id="akSelInfo"></span></div>
         <div class="toolbar" style="margin:12px 0 8px"><div class="grow">${ic('search', 18)}<input class="input" data-inp="akq" placeholder="Search" value="${esc(A.q)}"></div>
-          <select data-chg="akf" data-k="tags"><option value="">All topics</option>${S.tags.map(x => `<option value="${esc(x.tag)}">${esc(x.tag)} (${x.n})</option>`).join('')}</select>
           <label class="row" style="gap:6px">Level<select data-chg="akf" data-k="lmin">${lv('min')}</select>–<select data-chg="akf" data-k="lmax">${lv('max')}</select></label>
-          <select data-chg="akf" data-k="status"><option value="">Any status</option><option value="new">New</option><option value="learning">Learning</option><option value="mastered">Mastered</option><option value="missed">Missed</option><option value="starred">Starred</option></select>
+          <select data-chg="akf" data-k="status"><option value="">Any status</option><option value="new">New</option><option value="learning">Learning</option><option value="mastered">Mastered</option><option value="due">Due</option><option value="missed">Missed</option><option value="starred">Starred</option></select>
           <select data-chg="akf" data-k="inDeck" id="akInDeck"><option value="">In this deck or not</option><option value="no">Not in this deck yet</option><option value="yes">Already in this deck</option></select></div>
-        <div id="aprog"></div><div id="akList"></div></section>
+        <details class="tpbox" ${A.tags.length ? 'open' : ''}><summary>Topics <span id="akTopicSum" class="muted"></span></summary>${topicPicker('anki')}</details>
+        <div id="akList"></div></section>
       <section class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">Card preview</h3>
         <div class="seg" id="akPvTheme">${[['light', 'Light'], ['dark', 'Dark']].map(t => `<button data-act="ak-pvtheme" data-v="${t[0]}" class="${A.pvTheme === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div></div>
         <p class="hint" id="akPvNote" style="margin-bottom:8px"></p><iframe id="akPreview" title="Card preview" class="akpreview"></iframe></section>`;
@@ -82,7 +84,7 @@ function drawForm() {
       <textarea class="input" id="ak-footer" data-inp="akfooter" rows="3" placeholder="For example: Source: [Ordbøkene](https://ordbokene.no)">${esc(s.footer || '')}</textarea>
       <span class="hint">Links: [text](https://…) or paste a web address. New lines are kept. Leave empty for none.</span>
       <label class="switch"><input type="checkbox" data-chg="akset" data-k="footer_front" ${s.footer_front ? 'checked' : ''}> Show it on the front too, not only on the back</label></div>
-    <div class="row" style="gap:8px"><button class="btn sm" data-act="ak-copy">Copy as new deck</button><button class="btn sm danger" data-act="ak-del">${ic('trash', 14)} Remove from list</button></div></div>`;
+    <div class="row" style="gap:8px"><button class="btn sm" data-act="ak-copy">Copy as new deck</button><button class="btn sm" data-act="ak-forgetall" title="For a deck you deleted in Anki">Empty its list</button><button class="btn sm danger" data-act="ak-del">${ic('trash', 14)} Remove from list</button></div></div>`;
 }
 
 /* Saving: every change of the open deck is saved by itself shortly after it happens. */
@@ -138,14 +140,16 @@ async function loadAk() {
   if (A.page > A.data.pages) { A.page = A.data.pages; return loadAk(); }
   drawAkList(); akRefresh();
 }
+async function akReloadDecks() { const d = (await api('anki/decks')).decks; A.decks.forEach(x => { const y = d.find(z => z.id === x.id); if (y) x.items = y.items; }); drawDecks(); return loadAk(); }
 function drawAkList() {
+  $('#akTopicSum').textContent = A.tags.length ? A.tags.join(A.tag_mode === 'all' ? ' + ' : ', ') : 'all';
   const d = A.data, rows = d.rows, allOnPage = rows.length && rows.every(r => A.sel.has(r.id)), n = akCount();
   $('#akSelInfo').textContent = n ? `${n} selected` : 'none selected';
   $('#akList').innerHTML = `<div class="row aksel">${A.all ? `<b>All ${d.total} matching are selected</b><a href="#" data-act="ak-none">Clear</a>`
-      : `<a href="#" data-act="ak-all">Select all ${d.total} matching</a>${A.sel.size ? `<a href="#" data-act="ak-none">Clear selection</a>` : ''}`}</div>
-    ${rows.length ? `<div class="tblwrap"><table class="tbl aktbl"><thead><tr><th><input type="checkbox" data-chg="ak-page" ${A.all || allOnPage ? 'checked' : ''} aria-label="Select page"></th><th>Norwegian</th><th>English</th><th>Level</th><th title="Norwegian audio saved">Audio</th><th></th></tr></thead><tbody>
+      : `<a href="#" data-act="ak-all">Select all ${d.total} matching</a>${A.sel.size ? `<a href="#" data-act="ak-none">Clear selection</a>` : ''}`}${n && A.form ? `<a href="#" data-act="ak-forget" title="For cards you deleted in Anki">Remove the selected from this deck’s list</a>` : ''}</div>
+    ${rows.length ? `<div class="tblwrap"><table class="tbl aktbl"><thead><tr><th><input type="checkbox" data-chg="ak-page" ${A.all || allOnPage ? 'checked' : ''} aria-label="Select page"></th><th>Norwegian</th><th>English</th><th>Level</th><th>Already in</th><th title="Norwegian audio saved">Audio</th><th></th></tr></thead><tbody>
     ${rows.map(r => { const on = A.all || A.sel.has(r.id); return `<tr class="${on ? 'sel' : ''} ${A.pv === r.id ? 'pv' : ''}"><td><input type="checkbox" data-chg="ak-sel" data-id="${r.id}" ${on ? 'checked' : ''} aria-label="Select"></td>
-      <td class="nor">${esc(r.norwegian)}</td><td class="muted">${esc(r.english)}</td><td>${lvPill(r.level)}</td><td title="${r.audio.no ? 'Audio saved' : 'No audio yet: it is downloaded when you build'}"><i class="adot ${r.audio.no ? 'y' : ''}"></i></td>
+      <td class="nor">${esc(r.norwegian)}</td><td class="muted">${esc(r.english)}</td><td>${lvPill(r.level)}</td><td>${deckCell(r)}</td><td title="${r.audio.no ? 'Audio saved' : 'No audio yet: it is downloaded when you build'}"><i class="adot ${r.audio.no ? 'y' : ''}"></i></td>
       <td><button class="icon-btn sm" data-act="ak-pv" data-id="${r.id}" aria-label="Preview" title="Preview this sentence">${ic('eye', 16)}</button></td></tr>`; }).join('')}</tbody></table></div>
     <div class="pager"><span>${d.total} sentence${d.total === 1 ? '' : 's'} · page ${d.page} of ${d.pages}</span><span class="row"><button class="btn sm" data-act="ak-page" data-v="-1" ${d.page <= 1 ? 'disabled' : ''}>Previous</button><button class="btn sm" data-act="ak-page" data-v="1" ${d.page >= d.pages ? 'disabled' : ''}>Next</button></span></div>`
     : '<div class="empty"><p class="muted">No sentences match these filters.</p></div>'}`;
@@ -170,7 +174,7 @@ const akRefresh = debounce(async () => {
     const r = await api('anki/preview', {method: 'POST', body: {id, types: s.types, en_audio: s.en_audio, footer: s.footer, footer_front: s.footer_front, theme: A.pvTheme, ...akEngine()}});
     const row = A.data.rows.find(x => x.id === id);
     $('#akPvNote').textContent = `Front and back of every card for “${row ? row.norwegian : 'this sentence'}”. Click a play button to listen.`;
-    fr.onload = () => { try { fr.style.height = Math.max(240, fr.contentDocument.documentElement.scrollHeight) + 'px'; } catch (e) {} };
+    fr.onload = () => { try { fr.style.height = Math.max(240, fr.contentDocument.documentElement.scrollHeight + 4) + 'px'; } catch (e) {} };
     fr.srcdoc = r.html;
   } catch (e) { $('#akPvNote').textContent = e.message; }
 }, 300);
@@ -237,6 +241,15 @@ Object.assign(ACT, {
   },
   'ak-del': async () => { if (!await confirmBox('Remove deck from the list', `“${esc(A.form.name)}” and the record of which sentences were exported to it are removed here. Your sentences and the deck inside Anki stay as they are.`, 'Remove', true)) return;
     A.dirty = false; await api(`anki/decks/${A.form.id}/delete`, {method: 'POST'}); A.form = null; toast('Deck removed from the list'); vAnki(); },
+  'ak-forget': async () => {
+    const n = akCount(); if (!await confirmBox('Remove from this deck’s list', `Up to ${n} selected sentence${n === 1 ? '' : 's'} will count as <b>not exported</b> to “${esc(A.form.name)}”. ${DECK_NOTE}`, 'Remove')) return;
+    const r = await api('anki/items', {method: 'POST', body: {deck: A.form.id, present: false, ...akTarget()}});
+    toast(r.changed ? `Removed from the list: ${r.changed}` : 'None of them was in this deck.', r.changed ? 'ok' : ''); await akReloadDecks();
+  },
+  'ak-forgetall': async () => {
+    if (!await confirmBox('Empty this deck’s list', `Did you delete “${esc(A.form.name)}” in Anki? All its sentences will count as <b>not exported</b> again. The deck stays here with its settings, so you can build it again.`, 'Empty the list')) return;
+    await api('anki/items', {method: 'POST', body: {deck: A.form.id, present: false, all_matching: true, filter: {}}}); toast('The list is empty', 'ok'); await akReloadDecks();
+  },
   'ak-type': b => { const t = A.form.settings.types, k = b.dataset.v;
     if (t.includes(k) && t.length === 1) return toast('A deck needs at least one card type.', 'bad');
     A.form.settings.types = t.includes(k) ? t.filter(x => x !== k) : ANKI_TYPES.map(x => x[0]).filter(x => x === k || t.includes(x)); drawForm(); akChanged(); },
@@ -257,10 +270,7 @@ Object.assign(ACT, {
   },
   'ak-dlaudio': async () => {
     const ids = A.all ? (await api('bulk', {method: 'POST', body: {action: 'ids', ...akTarget()}})).ids : [...A.sel];
-    const r = await api('audio/generate', {method: 'POST', body: {ids, langs: A.form.settings.en_audio ? ['no', 'en'] : ['no'], ...akEngine()}});
-    if (!r.total) return toast('All audio is already saved.', 'ok');
-    toast(`Downloading ${r.total} audio file${r.total === 1 ? '' : 's'}…`);
-    await pollAudio(); if (S.view === 'anki') loadAk();
+    await startAudio({ids, langs: A.form.settings.en_audio ? ['no', 'en'] : ['no']}); akRefresh();
   },
   'ak-build': async () => {
     if (!A.form) return toast('Create a deck first.', 'bad');
@@ -272,6 +282,7 @@ Object.assign(ACT, {
     ankiProgress();
   }
 });
+TOPICS.anki = {st: A, changed: () => { A.page = 1; A.all = false; return loadAk(); }};
 INP.akq = el => { A.q = el.value; A.page = 1; A.all = false; loadAk(); };
 INP.akfooter = el => { A.form.settings.footer = el.value; akChanged({list: false}); };
 INP.akname = el => { A.form.name = el.value; akChanged(); };

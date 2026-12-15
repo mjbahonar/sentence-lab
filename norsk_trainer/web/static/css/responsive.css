@@ -34,12 +34,12 @@
   .lib td.nor{order:1;flex:1 1 0;min-width:0!important}
   .lib td.en{order:3;flex:1 0 100%;min-width:0!important;padding-left:30px}
   .lib td:nth-child(n+4){order:4}
-  .lib td:nth-child(11){order:2}
-  .lib td:nth-child(4){flex:1 0 100%;padding-left:30px}
-  .lib td:nth-child(4):empty{display:none}
-  .lib td:nth-child(5){padding-left:30px}
-  .lib td:nth-child(8),.lib td:nth-child(9){display:none}
-  .lib td:nth-child(10){margin-left:auto}
+  .lib td.c-act{order:2}
+  .lib td.c-top{flex:1 0 100%;padding-left:30px}
+  .lib td.c-top:empty{display:none}
+  .lib td.c-lv{padding-left:30px}
+  .lib td.c-last,.lib td.c-next,.lib td.c-anki.none{display:none}
+  .lib td.c-aud{margin-left:auto}
   .lib td.nor .row{flex-wrap:nowrap}
   .bulk{gap:6px}
   .bulk .btn{flex:1 1 auto}

@@ -6,7 +6,8 @@ function renderShell() {
   $('#app').innerHTML = `<div class="app"><aside class="side"><div class="brand">${flag}<span>Norsk Trainer</span></div>
     <nav class="nav">${NAV.filter(n => n[0] !== 'words' || P.dict).map(n => `<a href="#/${n[0]}" data-v="${n[0]}">${ic(n[2])}<span>${n[1]}</span></a>`).join('')}</nav>
     <div class="foot">v${esc(S.info.version || '')}</div></aside>
-    <main class="main"><div class="top"><h1 id="ptitle"></h1><div class="dbbar">${dbPicker()}</div></div><div id="view"></div></main></div>`;
+    <main class="main"><div class="top"><h1 id="ptitle"></h1><button id="auchip" class="auchip" data-act="auopen" title="Audio being made: click for details" hidden></button><div class="dbbar">${dbPicker()}</div></div><div id="view"></div></main></div>`;
+  drawAudio();
 }
 function dbPicker() {
   return `<span class="muted">${ic('database', 18)}</span><select id="dbsel" data-chg="dbsel" aria-label="Database">${S.dbs.map(d => `<option ${d.name === S.db ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}<option value="__new">+ New database…</option></select>`;
@@ -48,5 +49,5 @@ Object.assign(ACT, {
   golib: () => go('library')
 });
 Object.assign(CHG, {
-  dbsel: async el => { if (el.value === '__new') { el.value = S.db; return createDbDialog(); } S.db = el.value; LS.set('db', S.db); SES = null; L.page = 1; L.sel.clear(); route(); }
+  dbsel: async el => { if (el.value === '__new') { el.value = S.db; return createDbDialog(); } S.db = el.value; LS.set('db', S.db); SES = null; L.page = A.page = 1; L.all = A.all = false; L.sel.clear(); A.sel.clear(); route(); }
 });

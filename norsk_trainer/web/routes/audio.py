@@ -1,4 +1,4 @@
-from ... import tts
+from ... import sentences, tts
 from ...config import MAX_TTS_CHARS
 from ...errors import ApiError
 from ..router import Raw, route
@@ -26,15 +26,26 @@ def generate(req):
     b = req.json()
     langs = [l for l in b.get("langs", ["no"]) if l in ("no", "en")]
     with req.session() as con:
-        if "ids" in b:
-            ids = ",".join(str(int(i)) for i in b["ids"]) or "NULL"
-            rows = con.execute("SELECT norwegian, english FROM sentences WHERE id IN (%s)" % ids).fetchall()
-        else:
-            rows = con.execute("SELECT norwegian, english FROM sentences").fetchall()
+        rows = con.execute("SELECT id, norwegian, english FROM sentences").fetchall()
+        if "ids" in b or b.get("all_matching"):
+            ids = set(sentences.select_ids(con, b))
+            rows = [r for r in rows if r["id"] in ids]
         have = tts.names(con)
     engine, voice = b.get("engine", "auto"), b.get("voice", "pernille")
-    total = tts.start_job(req.q.get("db"), tts.plan_items(rows, langs, have, engine, voice), engine, voice)
-    return {"total": total}
+    if b.get("preview"):        # only count: what is there already and what would be made
+        out = {"sentences": len(rows)}
+        for lang, col in (("no", "norwegian"), ("en", "english")):
+            texts = {r[col].strip() for r in rows} - {""}
+            missing = len(tts.plan_items(rows, [lang], have, engine, voice))
+            out[lang] = {"texts": len(texts), "ready": len(texts) - missing, "missing": missing}
+        return out
+    added = tts.start_job(req.q.get("db"), tts.plan_items(rows, langs, have, engine, voice), engine, voice)
+    return {"total": sum(added.values()), "langs": added}
+
+
+@route("POST", r"/api/audio/retry")
+def retry(req):
+    return {"total": sum(tts.retry_job().values())}
 
 
 @route("GET", r"/api/audio/status")

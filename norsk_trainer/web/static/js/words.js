@@ -72,7 +72,7 @@ function drawWord() {
   $('.overlay .mh h3') && ($('.overlay .mh h3').textContent = data.word);
   if (!L) {
     const c = data.compound, used = data.used || {rows: [], total: 0};
-    el.innerHTML = `<div class="wc-top"><div>${back}<div class="wc-word">${esc(data.word)}</div><div class="wc-sub">${c ? 'compound word' : data.name ? 'name' : 'not in the dictionary'}</div></div>${faBtn()}</div>
+    el.innerHTML = `<div class="wc-top"><div>${back}<div class="wc-word">${esc(data.word)} ${copyBtn(data.word)}</div><div class="wc-sub">${c ? 'compound word' : data.name ? 'name' : 'not in the dictionary'}</div></div>${faBtn()}</div>
       ${c ? `<div class="wc-comp">${c.parts.map((p, j) => `${j ? `<span class="wc-plus">${c.link ? `+ <i>${esc(c.link)}</i> +` : '+'}</span>` : ''}<button class="wc-part ${p.status ? 'st-' + p.status : ''}" data-act="word" data-w="${esc(p.headword)}"><b>${esc(p.headword)}</b><small>${esc(p.gloss_en)}</small>${faLine(p.gloss_fa)}${p.status ? `<span class="pill ${p.status === 'known' ? 'mastered' : 'learning'}">${p.status === 'known' ? 'Known' : 'To learn'}</span>` : ''}</button>`).join('')}</div>
         <p class="muted">Norwegian writes compounds as one word. This one is not in the dictionary by itself, but its parts are: tap a part to see it${c.link ? `, the <b>${esc(c.link)}</b> only links them` : ''}. The meaning usually follows from the last part.</p>`
       : data.name ? `<p>“${esc(data.word)}” looks like a name (it is always written with a capital letter). Names are not in the dictionary and do not count as new words.</p>`
@@ -83,7 +83,7 @@ function drawWord() {
   const forms = new Set((L.all_forms || []).concat([L.key, data.key]));
   const lbl = L.form_label;
   el.innerHTML = `<div class="wc-top"><div>${back}<div class="wc-head"><button class="icon-btn wc-say" data-act="wsay" title="Play" aria-label="Play">${ic('volume', 22)}</button>
-      <div><div class="wc-word">${L.article ? `<span class="wc-art">${esc(L.article)}</span> ` : ''}${esc(L.headword)}</div><div class="wc-sub">${[L.pron, L.cls_en].filter(Boolean).map(esc).join(' · ')}</div></div></div></div>${faBtn()}</div>
+      <div><div class="wc-word">${L.article ? `<span class="wc-art">${esc(L.article)}</span> ` : ''}${esc(L.headword)} ${copyBtn(L.headword)}</div><div class="wc-sub">${[L.pron, L.cls_en].filter(Boolean).map(esc).join(' · ')}</div></div></div></div>${faBtn()}</div>
     ${lbl ? `<div class="wc-form"><b>${esc(data.word)}</b> is the <b>${esc(lbl.label_en || 'a')}</b> form of <b>${esc(L.headword)}</b> <span class="muted">(${esc(lbl.label)})</span></div>`
       : data.key !== L.key ? `<div class="wc-form"><b>${esc(data.word)}</b> → <b>${esc(L.headword)}</b></div>` : ''}
     ${data.lemmas.length > 1 ? `<div class="wc-alt"><span class="muted">“${esc(data.word)}” can be:</span>${data.lemmas.map((l, j) => `<button class="chip ${j === i ? 'on' : ''}" data-act="wpick" data-i="${j}">${esc(l.headword)} <small>${esc(l.cls_en)}</small></button>`).join('')}

@@ -220,3 +220,43 @@ mark{background:var(--amber-tint);color:inherit;border-radius:3px;padding:0 2px}
 .obank:empty{display:none}
 .oline.ok{border-color:var(--birch);background:var(--birch-tint)}
 .oline.bad{border-color:var(--rorbu);background:var(--rorbu-tint)}
+/* topic picker, Anki and audio columns, active filters */
+.topics{display:grid;gap:8px}
+.topics .seg{width:fit-content}
+.tplist{gap:6px}
+.tplist .n{opacity:.7;font-weight:400}
+.tpbox{margin:0 0 10px}
+.tpbox summary{cursor:pointer;font-weight:600;font-size:14px;padding:4px 0}
+.tpbox summary .muted{font-weight:400;margin-left:4px}
+.lactive{gap:6px;padding-bottom:10px}
+.lactive .chip{gap:6px}
+.indeck{border:0;background:none;padding:3px 6px;margin:0 -6px;border-radius:6px;text-align:left;cursor:pointer;display:inline-flex;align-items:flex-start;gap:5px;color:var(--birch);font-size:13.5px}
+.indeck:hover{background:var(--fill-2)}
+.indeck>.ic{margin-top:3px}
+.indeck>span{display:grid;min-width:0}
+.dkn{color:var(--ink);line-height:1.35;overflow-wrap:anywhere}
+.indeck .muted{white-space:nowrap}
+td.c-anki{min-width:132px}
+.aud{display:inline-block;margin-right:4px;padding:1px 5px;border-radius:5px;font-size:11.5px;color:var(--muted);background:var(--fill);opacity:.75}
+.aud.y{background:var(--birch-tint);color:var(--birch);opacity:1}
+.c-act,.c-aud{white-space:nowrap}
+.bulk select{padding:5px 28px 5px 10px;font-size:14px}
+/* audio being made */
+.auchip{display:flex;align-items:center;gap:8px;margin-left:auto;padding:6px 12px;border:0;border-radius:8px;background:var(--fill);font-size:13px;white-space:nowrap;cursor:pointer}
+.auchip[hidden]{display:none}
+.auchip:hover{background:var(--fill-2)}
+.auchip .bar{width:64px;background:var(--fill-2)}
+.auchip .ic{color:var(--fjord)}
+.auchip .aushort{display:none}
+.auchip.ok{background:var(--birch-tint)}.auchip.ok .ic{color:var(--birch)}
+.auchip.bad{background:var(--rorbu-tint)}.auchip.bad .ic{color:var(--rorbu)}
+#aujob{display:grid;gap:12px}
+.auline{display:grid;grid-template-columns:90px 1fr auto;gap:12px;align-items:center}
+.aunow{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aubad{color:var(--rorbu)}
+.aufail ul{margin:6px 0 0;padding-left:18px;max-height:180px;overflow:auto}
+.aufail summary{cursor:pointer}
+.aulang>span{display:grid}
+.copy{vertical-align:middle}
+.copy.done{color:var(--birch)}
+@media (max-width:900px){.auchip .aulong,.auchip .bar{display:none}.auchip .aushort{display:inline}.auchip{padding:6px 9px}}

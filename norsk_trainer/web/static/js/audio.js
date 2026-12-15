@@ -17,7 +17,8 @@ const AU = {
   file(text, lang, rate, recOnly) {
     return new Promise((res, rej) => {
       const a = new Audio('/api/tts?' + new URLSearchParams({text, lang, db: S.db || '', engine: P.engine, voice: P.voice, ...(recOnly ? {rec: '1'} : {})}));
-      a.playbackRate = rate; this.el = a; a.onended = a.onpause = () => res(); a.onerror = () => rej(new Error('audio')); a.play().catch(rej);
+      a.playbackRate = rate; this.el = a; a.onplaying = () => document.dispatchEvent(new CustomEvent('audio-saved', {detail: {text, lang}}));   /* the server saved it */
+      a.onended = a.onpause = () => res(); a.onerror = () => rej(new Error('audio')); a.play().catch(rej);
     });
   },
   speak(text, lang, rate) {

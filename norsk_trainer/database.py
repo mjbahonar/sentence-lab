@@ -104,6 +104,9 @@ def connect(name, must_exist=True):
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA foreign_keys=ON")
     con.executescript(SCHEMA)
+    from . import tts       # here, because tts imports this module
+    con.create_function("nt_audio", 4, lambda t, lang, engine, voice: tts.audio_name((t or "").strip(), lang, engine, voice))
+    con.create_function("nt_rec", 1, tts.rec_name)
     return con
 
 

@@ -82,7 +82,12 @@ Other options: session size, audio speed (0.6x to 1.2x), shuffle, automatic audi
 
 ## Library (monitor and bulk actions)
 
-Browse every sentence with its level, accuracy, status (New, Learning, Mastered, Due), last practice time and next review. Search, filter by status, level or topic and sort by any column. Select rows (or "all N matching") and apply a bulk action: set level, add, remove or replace tags, star, make due now, reset progress, generate audio, practise the selection or delete. Click the pencil to edit a sentence and see its full answer history with times.
+Browse every sentence with its level, accuracy, status (New, Learning, Mastered, Due), last practice time, next review, **the Anki decks it was exported to** and its saved audio (NO / EN). Narrow windows hide some columns. Search, sort by any column and combine filters: status, level, **several topics at once** (*Any of them* or *All of them*), in an Anki deck or not, audio missing or saved. The active filters are listed above the table; click one to remove it. Select rows (or "all N matching") and practise them, make an Anki deck or audio, add a topic, or open **More…**: level, topics, star, make due now, reset progress, remove from a deck's list.
+
+**Deleted cards in Anki?** The app cannot see what you do inside Anki. Click the Anki column of a sentence and untick the deck, use **More… → Remove from a deck's list** for many, or **Empty its list** in the deck's settings when you deleted the whole deck. Only the app's list changes; export again to get the cards back.
+
+**Make audio** shows first how many Norwegian and English files are missing. While it works, the top bar of every page shows the progress per language; click it for details, to stop, or to try failed files again. You can start more while it runs: it joins the queue.
+ Click the pencil to edit a sentence and see its full answer history with times.
 
 ## Words and dictionary
 
@@ -135,7 +140,7 @@ Daily goal and streak, accuracy, minutes practised, due reviews, a 30-day activi
 * **Edge neural voices** (optional, `pip install edge-tts`): natural Pernille, Iselin and Finn voices.
 * **Browser voices**: work offline, quality depends on your device.
 
-Audio is saved inside the database file, so each sentence is only downloaded once and the database takes its audio along when you move it. Audio is saved separately for each voice, so switching voices never plays an old recording. Use "Generate audio" on the dashboard (or "Make audio" in the Library) to prepare everything in advance; after that practice works without internet. If no server audio is available the app falls back to your browser's voice automatically.
+Audio is saved inside the database file, so each sentence is only downloaded once and the database takes its audio along when you move it. Audio is saved separately for each voice, so switching voices never plays an old recording. Use "Make audio" on the dashboard or in the Library to prepare everything in advance; after that practice works without internet. If no server audio is available the app falls back to your browser's voice automatically.
 
 The layout adapts to phones (bottom navigation, sentence cards in the Library, finger-sized buttons). By default the app only accepts connections from this computer (`HOST` in `norsk_trainer/config.py`), so a phone cannot reach it unless you change that setting.
 
@@ -187,7 +192,7 @@ norsk-trainer/
     ├── dictionary.py           reads Anki Card Generator's dictionaries (read only)
     ├── words.py                My words, vocabulary of the sentences, one-new-word sentences
     ├── words_anki.py           Anki deck of My words
-    ├── settings.py             server settings (dictionary folder, backups) in norsk_data/settings.json
+    ├── settings.py             server settings and preferences (theme, voice, …) in norsk_data/settings.json
     ├── backups.py              automatic and manual backups, restore
     ├── transfer.py             export / import of databases and progress, reset progress
     ├── tts.py                  speech (Google / Edge), audio cache, background job
@@ -201,7 +206,7 @@ norsk-trainer/
         └── static/
             ├── index.html
             ├── css/            base, components, views, responsive, layout, theme-calm
-            └── js/             util, state, audio, ui, shell, dashboard, practice_setup,
+            └── js/             util, state, audio, ui, shell, audio_job, dashboard, practice_setup,
                                 practice_session, library, anki, words, import, settings, events, main
 ```
 

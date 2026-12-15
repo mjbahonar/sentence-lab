@@ -43,27 +43,14 @@ async function vDashboard() {
   const topic = `<div class="card"><h3>By topic</h3>${tagRows ? `<table class="tbl"><tbody>${tagRows}</tbody></table>` : '<p class="muted">Add tags to your sentences to see topics here.</p>'}</div>`;
   const hardest = `<div class="card"><h3>Hardest sentences</h3>${d.hardest.length ? `<div class="feed">${d.hardest.map(r => `<div class="it"><button class="icon-btn sm" data-play="${esc(r.norwegian)}" data-lang="no">${ic('volume', 16)}</button><div style="flex:1"><b>${esc(r.norwegian)}</b><div class="muted">${esc(r.english)}</div></div><span class="pill due">${r.accuracy}%</span></div>`).join('')}</div>` : '<p class="muted">Nothing difficult yet. Sentences you often miss will appear here.</p>'}</div>`;
   const recent = `${d.recent.length ? `<div class="feed">${d.recent.map(r => `<div class="it"><span class="dot ${r.correct ? 'y' : 'n'}">${ic(r.correct ? 'check' : 'x', 13)}</span><span style="flex:1">${esc(r.norwegian)}</span><span class="muted">${ago(r.ts)}</span></div>`).join('')}</div>` : '<p class="muted">Your answers will show up here.</p>'}`;
-  const audio = `<p class="sub">Sentences are turned into speech with a free text-to-speech service the first time you play them and then saved in the database. Generate them in advance to practise smoothly.</p>
+  const audio = `<p class="sub">Sentences are turned into speech with a free text-to-speech service the first time you play them and then saved in the database. Make them in advance to practise smoothly.</p>
     <div class="row spread"><div><b>${d.audio.no}</b> of ${d.total} Norwegian · <b>${d.audio.en}</b> English ready</div>
-    <div class="row"><button class="btn" data-act="genaudio" data-langs="no">Generate Norwegian audio</button><button class="btn" data-act="genaudio" data-langs="no,en">Generate Norwegian and English</button></div></div><div id="aprog" style="margin-top:12px"></div>`;
+    <div class="row"><button class="btn" data-act="audall">${ic('volume', 16)} Make audio…</button></div></div>`;
   $('#view').innerHTML = cols(fold('d-today', 'Daily goal', goal) + fold('d-level', 'By level', level) + fold('d-recent', 'Recent answers', recent) + fold('d-audio', 'Audio', audio, {open: false}),
       `${hero}${stats}${charts}<section class="grid2">${topic}${hardest}</section>`);
-  S.audioPoll && pollAudio();
 }
-async function pollAudio() {
-  if (S.audioLoop) return; S.audioPoll = S.audioLoop = true;
-  try { while (true) {
-    const s = await api('audio/status'), box = $('#aprog');
-    if (box) box.innerHTML = s.running || s.done ? `<div class="bar"><i style="width:${pct(s.done, s.total)}%"></i></div><p class="muted" style="margin-top:6px">${s.done} of ${s.total} done${s.failed ? `, ${s.failed} failed` : ''}. ${esc(s.message)} ${s.running ? `<a href="#" data-act="cancelaudio">Cancel</a>` : ''}</p>` : '';
-    if (!s.running) { S.audioPoll = false; toast(s.failed ? `Audio finished with ${s.failed} errors. ${s.message}` : 'Audio is ready.', s.failed ? 'bad' : 'ok'); if (S.view === 'dashboard') route(); return; }
-    await sleep(1000);
-  } } finally { S.audioLoop = false; }
-}
-
 
 Object.assign(ACT, {
   quick: async b => { const q = await api('practice/queue', {method: 'POST', body: {strategy: b.dataset.s, count: P.cfg.count || 0}}); if (!q.rows.length) return toast('Nothing to practise here yet.', 'bad'); beginSession(q.rows); },
   tagpractice: b => { P.cfg.tags = [b.dataset.tag]; P.cfg.strategy = 'random'; savePrefs(); SES = null; go('practice'); },
-  genaudio: async b => { const r = await api('audio/generate', {method: 'POST', body: {langs: b.dataset.langs.split(','), engine: P.engine === 'browser' ? 'auto' : P.engine, voice: P.voice}}); if (!r.total) return toast('All audio is already generated.', 'ok'); pollAudio(); },
-  cancelaudio: () => api('audio/cancel', {method: 'POST'})
 });

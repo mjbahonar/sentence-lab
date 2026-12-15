@@ -6,6 +6,12 @@ from .errors import ApiError
 from .textutil import csv_list
 
 
+_SAVED = "(SELECT name FROM audio)"
+_NO = "(nt_rec(norwegian) IN %s OR nt_audio(norwegian,'no',?,?) IN %s)" % (_SAVED, _SAVED)
+_EN = "(english='' OR nt_audio(english,'en',?,?) IN %s)" % _SAVED
+AUDIO_FILTERS = {"ready": "(%s AND %s)" % (_NO, _EN), "no_missing": "NOT " + _NO, "en_missing": "NOT " + _EN}
+
+
 def build_where(p):
     """Shared filter used by the library, bulk actions, export and practice."""
     w, a = [], []
@@ -35,12 +41,19 @@ def build_where(p):
     elif st == "due":
         w.append("(attempts>0 AND due_at<=?)"); a.append(int(time.time()))
     if p.get("anki_deck") and p.get("anki_in") in ("yes", "no"):
-        try:
-            deck = int(p["anki_deck"])
-        except ValueError:
-            raise ApiError(400, "Bad deck number")
-        w.append("id %sIN (SELECT sentence_id FROM anki_items WHERE deck_id=?)" % ("" if p["anki_in"] == "yes" else "NOT "))
-        a.append(deck)
+        neg = "" if p["anki_in"] == "yes" else "NOT "
+        if p["anki_deck"] == "any":
+            w.append("id %sIN (SELECT sentence_id FROM anki_items)" % neg)
+        else:
+            try:
+                deck = int(p["anki_deck"])
+            except ValueError:
+                raise ApiError(400, "Bad deck number")
+            w.append("id %sIN (SELECT sentence_id FROM anki_items WHERE deck_id=?)" % neg)
+            a.append(deck)
+    if p.get("audio") in AUDIO_FILTERS:     # nt_audio / nt_rec are SQL functions added by database.connect
+        w.append(AUDIO_FILTERS[p["audio"]])
+        a += [p.get("engine") or "auto", p.get("voice") or "pernille"] * AUDIO_FILTERS[p["audio"]].count("nt_audio")
     ids = csv_list(p.get("ids"))
     if p.get("ids") is not None and not ids:
         w.append("0")   # an explicit but empty selection matches nothing

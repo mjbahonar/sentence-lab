@@ -1,4 +1,4 @@
-from ... import database
+from ... import database, settings
 from ...config import DATA_DIR, VERSION
 from ...stats import get_stats
 from ...tts import HAS_EDGE
@@ -13,6 +13,16 @@ def ping(req):
 @route("GET", r"/api/info")
 def info(req):
     return {"version": VERSION, "edge": HAS_EDGE, "dbs": database.list_dbs(), "data_dir": str(DATA_DIR)}
+
+
+@route("GET", r"/api/ui")
+def ui(req):
+    return settings.ui()
+
+
+@route("POST", r"/api/ui")
+def save_ui(req):
+    return settings.put_ui(req.json())
 
 
 @route("GET", r"/api/stats")

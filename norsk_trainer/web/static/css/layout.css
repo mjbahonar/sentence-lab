@@ -140,6 +140,8 @@ html[data-skin] .panel .statusbar .chip:not(.on):hover,[data-skin] .panel #wtabs
 [data-skin] .pager{font-size:14px}
 [data-skin] .bulk{background:var(--fill);color:var(--ink);border-radius:8px}
 [data-skin] .bulk .btn{background:var(--snow);color:var(--ink)}
+[data-skin] .bulk{position:sticky;top:calc(var(--bar) + 8px);z-index:5}
+[data-skin] .bulk select{background-color:var(--snow)}
 [data-skin] .bulk .btn:hover{background:var(--fill-2)}
 [data-skin] .bulk .btn.danger{color:var(--rorbu)}
 @media (hover:hover) and (pointer:fine){   /* secondary row actions appear on hover or keyboard focus */
@@ -253,18 +255,27 @@ html[data-skin] .panel .mode,html[data-skin] .panel .mode.on{padding:10px 12px}
 [data-skin] .drop.over{background:var(--tint);border-color:var(--fjord)}
 [data-skin] .drop .ic{color:var(--muted)}
 
-/* less room: hide two columns that the panel and the edit dialog also give */
+/* less room: hide columns that the panel and the edit dialog also give (the Anki column always stays) */
 @media (min-width:641px) and (max-width:1480px){
-  [data-skin] .lib :is(th,td):is(:nth-child(8),:nth-child(10)){display:none}
+  [data-skin] .lib :is(.c-acc,.c-last,.c-next){display:none}
 }
 @media (min-width:641px) and (max-width:1240px){
   [data-skin] .ws{grid-template-columns:272px minmax(0,1fr)}
   [data-skin] .work{padding-left:20px;padding-right:20px}
-  [data-skin] .lib :is(th,td):is(:nth-child(4),:nth-child(6),:nth-child(9)){display:none}
   [data-skin] .tblwrap .tbl td.nor{min-width:170px}
   [data-skin] .tblwrap .tbl td.en{min-width:130px}
 }
 [data-skin] .work code{overflow-wrap:anywhere;white-space:normal}
+@media (min-width:641px) and (max-width:1400px){
+  [data-skin] .lib .c-top{display:none}
+  [data-skin] .lib .tbl td.nor{min-width:170px}
+  [data-skin] .lib .tbl td.en{min-width:130px}
+}
+@media (min-width:641px) and (max-width:1100px){
+  [data-skin] .lib :is(.c-lv,.c-aud){display:none}
+  [data-skin] .lib .tbl td.nor{min-width:150px}
+  [data-skin] .lib .tbl td.en{min-width:110px}
+}
 /* narrow windows: rail becomes a bottom bar, the panel goes above the work area */
 @media (max-width:900px){
   [data-skin] .app{grid-template-columns:minmax(0,1fr)}

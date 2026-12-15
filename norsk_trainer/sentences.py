@@ -17,6 +17,27 @@ SORTS = {"id": "id", "norwegian": "norwegian COLLATE NOCASE", "english": "englis
          "accuracy": "(CASE WHEN attempts=0 THEN -1 ELSE 1.0*correct/attempts END)"}
 
 
+def status_counts(con, params):
+    """How many sentences each status has, with the other filters applied."""
+    parts, args = [], []
+    for st in ("new", "learning", "mastered", "due", "missed", "starred"):
+        cond, a = build_where({"status": st})
+        parts.append("COALESCE(SUM(%s),0) AS %s" % (cond.replace(" WHERE ", "", 1), '"%s"' % st))
+        args += a
+    where, wargs = build_where({k: v for k, v in params.items() if k != "status"})
+    return dict(con.execute("SELECT COUNT(*) AS total, %s FROM sentences%s" % (", ".join(parts), where), args + wargs).fetchone())
+
+
+def decks_of(con, ids):
+    """{sentence id: [{id, name, at}]}: the Anki decks each sentence was put into."""
+    out = {}
+    if ids:
+        for r in con.execute("SELECT i.sentence_id, i.exported_at, d.id, d.name FROM anki_items i JOIN anki_decks d ON d.id=i.deck_id "
+                             "WHERE i.sentence_id IN (%s) ORDER BY d.name COLLATE NOCASE" % ",".join("?" * len(ids)), ids):
+            out.setdefault(r["sentence_id"], []).append({"id": str(r["id"]), "name": r["name"], "at": r["exported_at"]})
+    return out
+
+
 def list_sentences(con, params):
     where, args = build_where(params)
     total = con.execute("SELECT COUNT(*) FROM sentences" + where, args).fetchone()[0]
@@ -27,8 +48,14 @@ def list_sentences(con, params):
     have = names(con)
     rows = con.execute("SELECT * FROM sentences%s ORDER BY %s %s, id ASC LIMIT ? OFFSET ?" % (where, sort, direction),
                        args + [size, (page - 1) * size]).fetchall()
-    return {"total": total, "page": page, "pages": max(1, -(-total // size)),
-            "rows": [audio_flags(row_dict(r), have, params.get("engine") or "auto", params.get("voice") or "pernille") for r in rows]}
+    out = [audio_flags(row_dict(r), have, params.get("engine") or "auto", params.get("voice") or "pernille") for r in rows]
+    decks = decks_of(con, [d["id"] for d in out])
+    for d in out:
+        d["decks"] = decks.get(d["id"], [])
+    res = {"total": total, "page": page, "pages": max(1, -(-total // size)), "rows": out}
+    if params.get("counts") == "1":
+        res["counts"] = status_counts(con, params)
+    return res
 
 
 def tag_counts(con):

@@ -18,40 +18,40 @@ WORD_FIELDS = ["Word", "Article", "Class", "Pronunciation", "Meaning", "Persian"
                "Example", "ExampleEnglish", "ExampleAudio", "Footer", "Recognize", "Produce"]
 WORD_TYPES = [("recognize", "Recognize", ["Recognize", "Word"]), ("produce", "Produce", ["Produce", "Meaning"])]
 
-_HEAD = ('<div class="w-head">{{#Article}}<span class="w-art">{{Article}}</span> {{/Article}}<span class="w-word">{{Word}}</span></div>'
-         '{{#Pronunciation}}<div class="w-pron">{{Pronunciation}}</div>{{/Pronunciation}}')
-_CLASS = '{{#Class}}<div class="meta"><span>{{Class}}</span></div>{{/Class}}'
-_MEANING = ('<div class="en big">{{Meaning}}</div>'
+_WORD = '<div class="no w-word" lang="nb">{{#Article}}<span class="w-art">{{Article}}</span> {{/Article}}{{Word}}</div>'
+_SUB = ('<div class="w-sub">{{#Pronunciation}}<span>{{Pronunciation}}</span>{{/Pronunciation}}'
+        '{{#Class}}<span>{{Class}}</span>{{/Class}}</div>')
+_CLASS = '{{#Class}}<div class="w-sub"><span>{{Class}}</span></div>{{/Class}}'
+_HEAD = anki._line(_WORD, "WordAudio") + _SUB
+_MEANING = ('<div class="ask">{{Meaning}}</div>'
             '{{#Persian}}<div class="w-fa" dir="rtl" lang="fa">{{Persian}}</div>{{/Persian}}')
-_BACK = ('<div class="sep"></div>' + _MEANING +
-         '{{#Forms}}<div class="w-forms">{{Forms}}</div>{{/Forms}}'
-         '{{#Example}}<div class="w-ex"><div class="w-ex-no">{{Example}}</div>'
-         '{{#ExampleEnglish}}<div class="w-ex-en">{{ExampleEnglish}}</div>{{/ExampleEnglish}}'
-         '{{#ExampleAudio}}<div class="en-audio">{{ExampleAudio}}</div>{{/ExampleAudio}}</div>{{/Example}}' + anki.FOOT)
+_MORE = ('{{#Forms}}<div class="w-forms" lang="nb">{{Forms}}</div>{{/Forms}}'
+         '{{#Example}}<div class="w-ex">' + anki._line(
+             '<div class="en"><div class="w-ex-no" lang="nb">{{Example}}</div>'
+             '{{#ExampleEnglish}}<div class="w-ex-en">{{ExampleEnglish}}</div>{{/ExampleEnglish}}</div>', "ExampleAudio")
+         + '</div>{{/Example}}')
 WORD_TEMPLATES = {
     "recognize": (
-        anki._panel("read", "Word", _HEAD + '{{#WordAudio}}<div class="stage sm">{{WordAudio}}</div>{{/WordAudio}}'
-                    + _CLASS + '<div class="prompt">What does it mean?</div>'),
-        anki._panel("read", "Word", _HEAD + '{{#WordAudio}}<div class="stage sm">{{WordAudio}}</div>{{/WordAudio}}'
-                    + _CLASS + _BACK)),
+        anki._panel("read", "Word", anki._q(_HEAD, "What does it mean?")),
+        anki._panel("read", "Word", anki._q(_HEAD) + anki._a(_MEANING + _MORE) + anki.FOOT)),
     "produce": (
-        anki._panel("translate", "Say it", _MEANING + _CLASS + '<div class="prompt">Say it in Norwegian</div>'),
-        anki._panel("translate", "Say it", _MEANING + _CLASS + '<div class="sep"></div>' + _HEAD
-                    + '{{#WordAudio}}<div class="stage sm">{{WordAudio}}</div>{{/WordAudio}}'
-                    + _BACK.replace('<div class="sep"></div>' + _MEANING, ''))),
+        anki._panel("translate", "Say it", anki._q(_MEANING + _CLASS, "Say it in Norwegian")),
+        anki._panel("translate", "Say it", anki._q(_MEANING + _CLASS) + anki._a(_HEAD + _MORE) + anki.FOOT)),
 }
 WORD_CSS = anki.CSS + """
-.w-head{margin:22px 0 2px; font-size:clamp(30px,8vw,42px); font-weight:700; letter-spacing:-.015em; line-height:1.2}
-.w-art{font-weight:500; color:var(--muted)}
-.w-pron{color:var(--muted); font-size:15px}
-.w-fa{margin:2px 0 6px; font-size:21px; font-family:Vazirmatn,Tahoma,"Segoe UI",sans-serif}
-.w-forms{display:inline-block; margin:14px auto 0; padding:6px 14px; border-radius:12px; background:var(--soft);
-  color:var(--muted); font-size:15px}
-.w-ex{margin:20px auto 0; max-width:520px; padding:12px 16px; border-radius:16px; border:1px solid var(--line); text-align:left}
-.w-ex-no{font-size:18px; font-weight:600}
-.w-ex-en{color:var(--muted); font-size:15px}
-.w-ex b{color:var(--tone)}
-.w-ex .en-audio{text-align:right}
+.w-word{font-size:clamp(34px,9vw,48px); line-height:1.15}
+.w-art{color:var(--tone)}
+.a>.w-word .w-art{color:var(--muted)}
+.w-sub{margin-top:10px; font-size:15px; color:var(--muted)}
+.w-sub span+span::before{content:"\\00a0· "}
+.w-fa{margin-top:6px; font-size:23px; line-height:1.7; font-family:Vazirmatn,Tahoma,"Segoe UI",sans-serif}
+.w-forms{margin-top:16px; font-size:16px; color:var(--muted)}
+.w-ex{margin-top:20px; padding:16px; border-radius:14px; background:var(--tint)}
+.w-ex-no{font-family:var(--serif); font-size:20px; line-height:1.4; color:var(--ink)}
+.w-ex-no b{color:var(--tone); font-weight:700}
+.w-ex-en{margin-top:3px; font-size:15.5px; color:var(--muted)}
+.w-ex .en+.say .replay-button svg circle{fill:var(--tone)}
+.w-ex .en+.say .replay-button svg path{fill:var(--on)}
 """
 
 

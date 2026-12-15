@@ -40,116 +40,126 @@ TYPE_KEYS = [k for k, _, _ in CARD_TYPES]
 
 
 # ---------------------------------------------------------------- card design
-def _meta():
-    return ('<div class="meta">{{#Level}}<span>Level {{Level}}</span>{{/Level}}'
-            '{{#Topics}}<span>{{Topics}}</span>{{/Topics}}</div>'
-            '{{#Notes}}<div class="notes">{{Notes}}</div>{{/Notes}}')
+# A centred card with a coloured frame. The upper part (.top + .q) is filled with the colour of the card
+# type and holds the question; it is the same on both sides. The answer (.a) comes under it on white.
+# Norwegian is set in a serif, everything else in the system sans, so the two languages never mix.
+META = ('{{#Notes}}<div class="notes">{{Notes}}</div>{{/Notes}}'
+        '<div class="meta">{{#Topics}}<span>{{Topics}}</span>{{/Topics}}{{#Level}}<span>Level {{Level}}</span>{{/Level}}</div>')
+
+
+_ICON = '<svg class="kic" viewBox="0 0 24 24" aria-hidden="true">%s</svg>'
+ICONS = {k: _ICON % v for k, v in {
+    "listen": '<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>',
+    "translate": '<path d="M21 12a8.5 8.5 0 0 1-12.3 7.6L3 21l1.6-5A8.5 8.5 0 1 1 21 12z"/>',
+    "dictation": '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+    "read": '<path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>'}.items()}
 
 
 def _panel(kind, label, inner):
-    return ('<div class="nt t-%s"><div class="kind"><i></i>%s</div>%s</div>' % (kind, label, inner))
+    return '<div class="nt t-%s"><div class="top"><span class="kind">%s%s</span></div>%s</div>' % (kind, ICONS[kind], label, inner)
 
 
-EN_AUDIO = '{{#EnglishAudio}}<div class="en-audio">{{EnglishAudio}}</div>{{/EnglishAudio}}'
-EN_BLOCK = '{{#English}}<div class="sep"></div><div class="en">{{English}}</div>%s{{/English}}' % EN_AUDIO
+def _q(inner, prompt=""):
+    return '<div class="q">%s%s</div>' % (inner, '<div class="prompt">%s</div>' % prompt if prompt else "")
+
+
+def _a(inner):
+    return '<div class="a" id="answer">%s</div>' % inner
+
+
+def _line(text, audio=""):
+    """Text with a small play button under it."""
+    return text + ('{{#%s}}<div class="say">{{%s}}</div>{{/%s}}' % (audio, audio, audio) if audio else "")
+
+
+NO = '<div class="no" lang="nb">{{Norwegian}}</div>'
+STAGE = '<div class="stage">{{Audio}}</div>'
+EN = '{{#English}}%s{{/English}}' % _line('<div class="en">{{English}}</div>', "EnglishAudio")
+TYPE = '<div class="type">{{type:Norwegian}}</div>'
 
 TEMPLATES = {
-    "listen": (
-        _panel("listen", "Listen", '<div class="stage">{{Audio}}</div><div class="prompt">What does it mean?</div>'),
-        _panel("listen", "Listen", '<div class="stage sm">{{Audio}}</div><div class="no">{{Norwegian}}</div>'
-               + EN_BLOCK + _meta())),
-    "translate": (
-        _panel("translate", "Translate", '<div class="en big">{{English}}</div><div class="prompt">Say it in Norwegian</div>'),
-        _panel("translate", "Translate", '<div class="en">{{English}}</div><div class="sep"></div>'
-               '<div class="no">{{Norwegian}}</div>{{#Audio}}<div class="stage sm">{{Audio}}</div>{{/Audio}}' + _meta())),
-    "dictation": (
-        _panel("dictation", "Dictation", '<div class="stage">{{Audio}}</div><div class="prompt">Type what you hear</div>'
-               '<div class="type">{{type:Norwegian}}</div>'),
-        _panel("dictation", "Dictation", '<div class="stage sm">{{Audio}}</div><div class="type">{{type:Norwegian}}</div>'
-               + EN_BLOCK + _meta())),
-    "read": (
-        _panel("read", "Read", '<div class="no">{{Norwegian}}</div><div class="prompt">What does it mean?</div>'),
-        _panel("read", "Read", '<div class="no">{{Norwegian}}</div>{{#Audio}}<div class="stage sm">{{Audio}}</div>{{/Audio}}'
-               + EN_BLOCK + _meta())),
+    "listen": (_panel("listen", "Listen", _q(STAGE, "What does it mean?")),
+               _panel("listen", "Listen", _q(STAGE) + _a(NO + EN + META))),
+    "translate": (_panel("translate", "Translate", _q('<div class="ask">{{English}}</div>', "Say it in Norwegian")),
+                  _panel("translate", "Translate", _q('<div class="ask">{{English}}</div>') + _a(_line(NO, "Audio") + META))),
+    "dictation": (_panel("dictation", "Dictation", _q(STAGE + TYPE, "Type what you hear")),
+                  _panel("dictation", "Dictation", _q(STAGE) + _a(TYPE + EN + META))),
+    "read": (_panel("read", "Read", _q(_line(NO), "What does it mean?")),
+             _panel("read", "Read", _q(_line(NO, "Audio")) + _a('{{#English}}%s{{/English}}' % _line('<div class="en lead">{{English}}</div>', "EnglishAudio") + META))),
 }
 
-INFO_ICON = ('<svg class="foot-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/>'
-             '<line x1="12" y1="11" x2="12" y2="16.5"/><circle cx="12" cy="7.6" r=".6"/></svg>')
-FOOT = '{{#Footer}}<div class="foot">%s<div class="foot-tx">{{Footer}}</div></div>{{/Footer}}' % INFO_ICON
+FOOT = '{{#Footer}}<div class="foot">{{Footer}}</div>{{/Footer}}'
 TEMPLATES = {k: (f[:-len("</div>")] + "{{#FooterFront}}" + FOOT + "{{/FooterFront}}</div>", b[:-len("</div>")] + FOOT + "</div>")
              for k, (f, b) in TEMPLATES.items()}
 
 CSS = """
 .card{
-  --bg:#eef2f6; --bg2:#e3ebf2; --panel:#ffffff; --ink:#0e2433; --muted:#5a7080; --line:#dde5ec; --soft:#f1f5f8;
-  --listen:#12507f; --translate:#b8312f; --dictation:#b77a16; --read:#2e8b6a;
-  --good:#2e8b6a; --good-bg:#e1f2ea; --bad:#b8312f; --bad-bg:#f9e6e5;
-  --shadow:0 1px 2px rgba(14,36,51,.05),0 18px 40px -18px rgba(14,36,51,.28);
-  margin:0; min-height:100vh; padding:clamp(14px,4vw,40px) 14px; box-sizing:border-box;
-  background:radial-gradient(1200px 500px at 50% -10%,var(--bg2),var(--bg));
-  color:var(--ink); text-align:center; font-size:18px; line-height:1.5;
+  --bg:#f1f4f6; --panel:#ffffff; --ink:#1f2f39; --muted:#586a75; --line:#dfe6ea; --soft:#eef2f5; --on:#ffffff;
+  --listen:#14618f; --listen-bg:#e2f0fa; --listen-edge:#9ecbe6;
+  --translate:#b3423d; --translate-bg:#fce9e6; --translate-edge:#eeb5ae;
+  --dictation:#94600c; --dictation-bg:#fdf0d5; --dictation-edge:#ebca86;
+  --read:#1f7757; --read-bg:#dff4ea; --read-edge:#98d3b9;
+  --good:#1f7757; --good-bg:#dff4ea; --bad:#b3423d; --bad-bg:#fbe3e0;
+  --serif:"Iowan Old Style","Charter","Source Serif 4",Georgia,"Noto Serif",serif;
+  margin:0; min-height:100vh; padding:clamp(14px,5vh,48px) 14px 24px; box-sizing:border-box; background:var(--bg); color:var(--ink);
+  text-align:center; font-size:18px; line-height:1.5; -webkit-font-smoothing:antialiased; -webkit-text-size-adjust:100%;
   font-family:"Segoe UI Variable Text","Segoe UI",-apple-system,BlinkMacSystemFont,system-ui,Roboto,"Helvetica Neue",sans-serif;
-  -webkit-font-smoothing:antialiased;
 }
 .card.nightMode,.nightMode .card,.card.night_mode,.night_mode .card{
-  --bg:#0b141c; --bg2:#13212d; --panel:#13202b; --ink:#e8f0f6; --muted:#8ea6b8; --line:#243746; --soft:#1a2a38;
-  --listen:#6bb7e6; --translate:#ef8a86; --dictation:#efb458; --read:#58c79e;
-  --good:#58c79e; --good-bg:#16342b; --bad:#ef8a86; --bad-bg:#3a1f21;
-  --shadow:0 1px 2px rgba(0,0,0,.3),0 18px 40px -18px rgba(0,0,0,.7);
+  --bg:#12191e; --panel:#1b252c; --ink:#e6edf1; --muted:#9db0bb; --line:#2f3d46; --soft:#25323a; --on:#10191f;
+  --listen:#86c6ec; --listen-bg:#173448; --listen-edge:#336787;
+  --translate:#f3a39b; --translate-bg:#452724; --translate-edge:#8a4f49;
+  --dictation:#f0c476; --dictation-bg:#40311a; --dictation-edge:#836635;
+  --read:#85d3b0; --read-bg:#193a2e; --read-edge:#387a60;
+  --good:#85d3b0; --good-bg:#1c4233; --bad:#f3a39b; --bad-bg:#502c29;
 }
-.nt{--tone:var(--listen); position:relative; max-width:620px; margin:0 auto; padding:30px clamp(18px,5vw,34px) 26px;
-  background:var(--panel); border:1px solid var(--line); border-radius:28px; box-shadow:var(--shadow); overflow:hidden}
-.nt::before{content:""; position:absolute; inset:0 0 auto 0; height:4px; background:var(--tone); opacity:.9}
-.t-translate{--tone:var(--translate)} .t-dictation{--tone:var(--dictation)} .t-read{--tone:var(--read)}
-.kind{display:inline-flex; align-items:center; gap:8px; padding:5px 12px 5px 10px; border-radius:99px; background:var(--soft);
-  color:var(--tone); font-size:12px; font-weight:700; letter-spacing:.12em; text-transform:uppercase}
-.kind i{width:8px; height:8px; border-radius:50%; background:var(--tone)}
-.no{margin:22px 0 4px; font-size:clamp(25px,6vw,33px); font-weight:650; line-height:1.3; letter-spacing:-.01em}
-.en{margin:6px 0; font-size:19px; color:var(--muted)}
-.en.big{margin:24px 0 6px; font-size:clamp(23px,5.5vw,30px); font-weight:600; color:var(--ink); line-height:1.3}
-.prompt{margin-top:14px; font-size:14px; color:var(--muted); letter-spacing:.02em}
-.sep{width:44px; height:3px; margin:18px auto 14px; border-radius:3px; background:var(--line)}
-.stage{margin:26px 0 6px}
-.stage.sm{margin:14px 0 2px}
-.en-audio{margin-top:2px}
-.replay-button,.soundLink{display:inline-flex; text-decoration:none; transition:transform .15s ease}
-.replay-button:hover{transform:scale(1.06)}
-.replay-button:active{transform:scale(.96)}
-.replay-button svg{width:46px; height:46px}
-.stage .replay-button svg{width:92px; height:92px; filter:drop-shadow(0 10px 18px rgba(0,0,0,.18))}
-.stage.sm .replay-button svg{width:54px; height:54px; filter:none}
-.en-audio .replay-button svg{width:38px; height:38px}
+.nt{--tone:var(--listen); --tint:var(--listen-bg); --edge:var(--listen-edge); max-width:600px; margin:0 auto; overflow:hidden;
+  border:2px solid var(--edge); border-radius:22px; background:var(--panel)}
+.t-translate{--tone:var(--translate); --tint:var(--translate-bg); --edge:var(--translate-edge)}
+.t-dictation{--tone:var(--dictation); --tint:var(--dictation-bg); --edge:var(--dictation-edge)}
+.t-read{--tone:var(--read); --tint:var(--read-bg); --edge:var(--read-edge)}
+.top{padding:20px 20px 0; background:var(--tint)}
+.kind{display:inline-flex; align-items:center; gap:7px; padding:5px 15px 5px 12px; border-radius:99px; background:var(--tone); color:var(--on);
+  font-size:14px; font-weight:600; line-height:1.5}
+.kic{width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round}
+.q{margin-top:-1px; padding:25px clamp(18px,5vw,36px) 30px; background:var(--tint)}
+.a{padding:26px clamp(18px,5vw,36px) 24px; border-top:2px solid var(--edge)}
+.no{font-family:var(--serif); font-size:clamp(27px,6.6vw,36px); font-weight:500; line-height:1.28; letter-spacing:-.008em; overflow-wrap:break-word}
+.a>.no{color:var(--tone)}
+.ask{font-size:clamp(23px,5.6vw,30px); font-weight:600; line-height:1.32; letter-spacing:-.01em}
+.en{font-size:19.5px; line-height:1.45; color:var(--muted)}
+.en.lead{font-size:clamp(21px,5vw,26px); font-weight:600; line-height:1.35; color:var(--ink)}
+.no+.en,.say+.en{margin-top:12px}
+.type+.en{margin-top:18px}
+.prompt{margin-top:18px; font-size:15px; font-weight:600; color:var(--tone)}
+.say{margin-top:12px; line-height:0}
+.replay-button,.soundLink{display:inline-flex; margin:0; border-radius:50%; text-decoration:none}
+.replay-button svg{display:block; width:46px; height:46px; margin:0}
+.stage{line-height:0}
+.stage .replay-button svg{width:96px; height:96px}
 .replay-button svg circle{fill:var(--tone); stroke:none}
-.replay-button svg path{fill:#fff; stroke:none}
-.nightMode .replay-button svg path,.night_mode .replay-button svg path{fill:var(--panel)}
-.en-audio .replay-button svg circle{fill:var(--soft); stroke:var(--line); stroke-width:2}
-.en-audio .replay-button svg path{fill:var(--muted)!important}
-.type{margin:18px 0 0}
-#typeans,input.typeans{width:100%; box-sizing:border-box; padding:14px 16px; border:1.5px solid var(--line); border-radius:16px;
-  background:var(--soft); color:var(--ink); font:inherit; font-size:20px; text-align:center; outline:none}
-#typeans:focus,input.typeans:focus{border-color:var(--tone); box-shadow:0 0 0 4px color-mix(in srgb,var(--tone) 18%,transparent)}
-code#typeans,code.typeans{display:block; padding:14px 16px; border-radius:16px; background:var(--soft); font-family:inherit;
-  font-size:19px; line-height:1.6; white-space:pre-wrap; word-break:break-word}
-.typeGood{color:var(--good); background:var(--good-bg); border-radius:4px}
-.typeBad{color:var(--bad); background:var(--bad-bg); border-radius:4px; text-decoration:line-through}
-.typeMissed{color:var(--muted); background:var(--soft); border-radius:4px; text-decoration:underline dotted}
-.meta{display:flex; justify-content:center; flex-wrap:wrap; gap:6px; margin-top:22px}
+.replay-button svg path{fill:var(--on); stroke:none; transform:scale(.6); transform-origin:33px 32px}
+.replay-button:hover{opacity:.88}
+.replay-button:active{opacity:.7}
+.en+.say .replay-button svg{width:38px; height:38px}
+.en+.say .replay-button svg circle{fill:var(--tint)}
+.en+.say .replay-button svg path{fill:var(--tone)}
+.q .type{margin-top:24px}
+#typeans,input.typeans{width:100%; box-sizing:border-box; padding:13px 16px; border:2px solid var(--edge); border-radius:12px;
+  background:var(--panel); color:var(--ink); font-family:var(--serif)!important; font-size:22px!important; text-align:center; outline:none}
+#typeans:focus,input.typeans:focus{border-color:var(--tone)}
+input.typeans::placeholder{color:var(--muted); opacity:1}
+code#typeans,code.typeans{font-family:var(--serif)!important; font-size:22px; display:block; padding:0; border:0; background:none; line-height:1.5; white-space:pre-wrap; overflow-wrap:break-word}
+.typeGood,.typeBad,.typeMissed{padding:1px 0; border-radius:3px}
+.typeGood{color:var(--good); background:var(--good-bg)}
+.typeBad{color:var(--bad); background:var(--bad-bg); text-decoration:line-through; text-decoration-thickness:1px}
+.typeMissed{color:var(--ink); background:var(--soft); text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:4px}
+.notes{margin-top:20px; padding:12px 16px; border-radius:12px; background:var(--soft); font-size:15px}
+.meta{margin-top:20px; line-height:2.1}
 .meta:empty{display:none}
-.meta span{padding:3px 11px; border-radius:99px; background:var(--soft); color:var(--muted); font-size:12.5px}
-.notes{margin-top:12px; font-size:14px; color:var(--muted); font-style:italic}
-.foot{display:flex; align-items:flex-start; gap:11px; width:fit-content; max-width:100%; box-sizing:border-box; margin:24px auto 0;
-  padding:12px 16px 12px 13px; border-radius:16px; text-align:left; font-size:14px; line-height:1.65; color:var(--ink);
-  background:linear-gradient(135deg,color-mix(in srgb,var(--tone) 10%,var(--panel)),color-mix(in srgb,var(--tone) 4%,var(--panel)));
-  border:1px solid color-mix(in srgb,var(--tone) 22%,var(--line))}
-.foot-ic{flex:none; width:20px; height:20px; margin-top:2px; fill:none; stroke:var(--tone); stroke-width:2; stroke-linecap:round}
-.foot-ic circle:last-child{fill:var(--tone)}
-.foot-tx{min-width:0; overflow-wrap:break-word}
-.foot a{display:inline; padding:1px 8px; border-radius:99px; font-weight:600; line-height:1.9;
-  -webkit-box-decoration-break:clone; box-decoration-break:clone;
-  color:var(--tone); text-decoration:none; background:color-mix(in srgb,var(--tone) 13%,transparent); transition:background .15s}
-.foot a::after{content:"\\00a0\\2197"; font-size:.85em; opacity:.8}
-.foot a:hover{background:color-mix(in srgb,var(--tone) 22%,transparent)}
-@media (max-width:480px){.card{font-size:17px} .nt{border-radius:22px} .stage .replay-button svg{width:80px; height:80px}}
+.meta span{display:inline-block; margin:0 3px; padding:2px 12px; border-radius:99px; background:var(--tint); color:var(--tone); font-size:13px; line-height:1.7}
+.foot{padding:14px clamp(18px,5vw,36px) 16px; border-top:1px solid var(--line); background:var(--soft); font-size:14px; line-height:1.6; color:var(--muted); overflow-wrap:break-word}
+.foot a{color:var(--tone); font-weight:600; text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:3px}
 """.strip()
 
 LATEX_PRE = ("\\documentclass[12pt]{article}\n\\special{papersize=3in,5in}\n\\usepackage[utf8]{inputenc}\n"
@@ -259,6 +269,28 @@ def delete_deck(con, deck_id):
 
 def deck_items(con, deck_id):
     return {"ids": [r[0] for r in con.execute("SELECT sentence_id FROM anki_items WHERE deck_id=?", (deck_id,))]}
+
+
+def mark_items(con, deck, ids, present):
+    """Correct the record of what is in a deck (the app cannot see changes made inside Anki).
+    deck: a deck number, or "any" (only with present=False) for every deck."""
+    if deck == "any" and not present:
+        where, args = "", []
+    else:
+        try:
+            num = int(str(deck))
+        except ValueError:
+            raise ApiError(400, "Bad deck number")
+        if not con.execute("SELECT 1 FROM anki_decks WHERE id=?", (num,)).fetchone():
+            raise ApiError(404, "Deck not found")
+        where, args = " AND deck_id=?", [num]
+    n = con.total_changes
+    if present:
+        con.executemany("INSERT OR IGNORE INTO anki_items(deck_id,sentence_id,exported_at) SELECT ?, id, ? FROM sentences WHERE id=?",
+                        [(num, int(time.time()), i) for i in ids])
+    else:
+        con.executemany("DELETE FROM anki_items WHERE sentence_id=?" + where, [[i] + args for i in ids])
+    return {"changed": con.total_changes - n}
 
 
 def record_export(con, deck_id, ids, cards):

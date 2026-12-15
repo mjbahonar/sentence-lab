@@ -494,6 +494,79 @@ class AppTest(unittest.TestCase):
         self.assertEqual(self.call("anki/decks/1733111222333/delete", "POST", {}, db="Deck")[0], 200)
         self.assertEqual(self.call("anki/decks", db="Deck")[1]["decks"], [])
 
+    def test_library_topics_decks_and_audio_filters(self):
+        from norsk_trainer import anki, database, tts
+        self.new_db("Lib")
+        get = lambda **q: self.call("sentences", db="Lib", **q)[1]
+        self.assertEqual(get(tags="transport,weather")["total"], 3)
+        self.assertEqual(get(tags="transport,adjectives", tag_mode="all")["total"], 1)
+        rows = get()["rows"]
+        self.assertEqual([r["decks"] for r in rows], [[], [], []])
+        with database.session("Lib") as con:
+            for num, name in ((11, "Norsk::B"), (12, "Norsk::A")):
+                con.execute("INSERT INTO anki_decks(id,name,settings,created_at) VALUES(?,?,'{}',0)", (num, name))
+                anki.record_export(con, num, [rows[0]["id"]], 1)
+            tts.store(con, tts.audio_name(rows[0]["norwegian"], "no", "google"), "tts", b"ID3" + b"\0" * 400)
+            tts.store(con, tts.audio_name(rows[0]["english"], "en", "google"), "tts", b"ID3" + b"\0" * 400)
+            tts.save_recording(con, rows[1]["norwegian"], b"ID3" + b"\0" * 400)
+        self.assertEqual([d["name"] for d in get()["rows"][0]["decks"]], ["Norsk::A", "Norsk::B"])
+        self.assertEqual([r["id"] for r in get(anki_deck="any", anki_in="yes")["rows"]], [rows[0]["id"]])
+        self.assertEqual(get(anki_deck="any", anki_in="no")["total"], 2)
+        self.assertEqual(get(audio="ready", engine="google")["total"], 1)
+        self.assertEqual(get(audio="no_missing", engine="google")["total"], 1)      # a recording counts
+        self.assertEqual(get(audio="en_missing", engine="google")["total"], 2)
+        # cards deleted inside Anki: the record is corrected by hand
+        mark = lambda **b: self.call("anki/items", "POST", b, db="Lib")
+        self.assertEqual(mark(deck="11", present=False, ids=[rows[0]["id"]])[1]["changed"], 1)
+        self.assertEqual([d["id"] for d in get()["rows"][0]["decks"]], ["12"])
+        self.assertEqual(mark(deck="12", present=True, ids=[rows[0]["id"], rows[1]["id"], 999])[1]["changed"], 1)
+        self.assertEqual(mark(deck="any", present=False, all_matching=True, filter={})[1]["changed"], 2)
+        self.assertEqual(get(anki_deck="any", anki_in="yes")["total"], 0)
+        self.assertEqual((mark(deck="99", present=True, ids=[1])[0], mark(deck="any", present=True, ids=[1])[0]), (404, 400))
+        c = get(tags="transport", status="mastered", counts="1")
+        self.assertEqual((c["total"], c["counts"]["total"], c["counts"]["new"], c["counts"]["due"]), (0, 2, 2, 0))
+        ids = self.call("bulk", "POST", {"action": "ids", "all_matching": True, "filter": {"audio": "no_missing", "engine": "google"}}, db="Lib")[1]["ids"]
+        self.assertEqual(ids, [rows[2]["id"]])
+
+    def test_audio_job_counts_per_language_and_retries(self):
+        import time as _time
+        from norsk_trainer import tts
+        self.new_db("Job")
+        body = {"langs": ["no", "en"], "engine": "google"}
+        p = self.call("audio/generate", "POST", dict(body, preview=True), db="Job")[1]
+        self.assertEqual((p["sentences"], p["no"], p["en"]["missing"]), (3, {"texts": 3, "ready": 0, "missing": 3}, 3))
+
+        def wait():
+            for _ in range(200):
+                s = self.call("audio/status")[1]
+                if not s["running"]:
+                    return s
+                _time.sleep(0.05)
+            self.fail("the audio job did not end")
+        broken = [True]
+
+        def fake(text, lang, engine, voice):
+            if broken[0] and lang == "en":
+                raise RuntimeError("no luck")
+            return b"ID3" + b"\0" * 400
+        old, wait_old = tts._make, tts.RETRY_WAIT
+        tts._make, tts.RETRY_WAIT = fake, 0
+        try:
+            r = self.call("audio/generate", "POST", dict(body, langs=["no"]), db="Job")[1]
+            self.assertEqual((r["total"], r["langs"]), (3, {"no": 3}))
+            r = self.call("audio/generate", "POST", body, db="Job")[1]          # joins the running job; Norwegian is not queued twice
+            self.assertEqual(r["langs"], {"en": 3})
+            s = wait()
+            self.assertEqual(s["langs"], {"no": {"total": 3, "done": 3, "failed": 0}, "en": {"total": 3, "done": 0, "failed": 3}})
+            self.assertEqual((s["can_retry"], s["failed_items"][0]["lang"]), (3, "en"))
+            broken[0] = False
+            self.assertEqual(self.call("audio/retry", "POST", {}, db="Job")[1]["total"], 3)
+            s = wait()
+            self.assertEqual((s["done"], s["failed"], s["can_retry"]), (3, 0, 0))
+        finally:
+            tts._make, tts.RETRY_WAIT = old, wait_old
+        self.assertEqual(self.call("audio/generate", "POST", body, db="Job")[1]["total"], 0)
+
     def test_dictionary_and_my_words(self):
         import sqlite3
         from norsk_trainer import tts, words_anki
@@ -600,6 +673,11 @@ class AppTest(unittest.TestCase):
             urllib.request.urlopen(bad)
         self.call("words/set", "POST", {"status": "", "items": [item]}, db="Ord")
         self.assertEqual(self.call("words/marks", "POST", {"forms": ["gikk"]}, db="Ord")[1]["marks"], {})
+
+    def test_preferences_are_kept_on_the_server(self):
+        self.assertEqual(self.call("ui", "POST", {"prefs": {"skin": "calm", "theme": "dark"}, "evil": 1})[0], 200)
+        self.assertEqual(self.call("ui", "POST", {"db": "X"})[0], 200)
+        self.assertEqual(self.call("ui")[1], {"prefs": {"skin": "calm", "theme": "dark"}, "db": "X"})
 
     def test_find_free_port_skips_busy_ports(self):
         s = socket.socket()

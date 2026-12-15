@@ -35,6 +35,14 @@ def delete(req):
         return anki.delete_deck(con, int(req.m.group(1)))
 
 
+@route("POST", r"/api/anki/items")
+def items(req):
+    """Correct which sentences count as "in this deck": {deck, present, ids | all_matching + filter}."""
+    b = req.json()
+    with req.session() as con:
+        return anki.mark_items(con, b.get("deck"), sentences.select_ids(con, b), bool(b.get("present")))
+
+
 @route("POST", r"/api/anki/count")
 def count(req):
     """How many sentences and cards a selection gives (cards are estimated from the text and saved audio)."""

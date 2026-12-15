@@ -52,7 +52,7 @@ norsk_trainer/
   dictionary.py    read-only lookups in Anki Card Generator's Lexin databases: entry HTML -> data, compounds
   words.py         My words (per database), vocabulary of the sentences, sentences with N new words
   words_anki.py    Anki deck of My words (own note type, reuses anki.write_apkg)
-  settings.py      server-side settings in DATA_DIR/settings.json (only the dictionary folder so far)
+  settings.py      server-side settings in DATA_DIR/settings.json (dictionary folder, backups, the browser preferences)
   launcher.py      free-port search, server start, browser opening
   web/handler.py   ThreadingHTTPServer + request dispatch, origin checks, JSON / Raw responses
   web/router.py    @route(method, regex), Req (query, json(), session()), Raw (non-JSON responses)
@@ -80,7 +80,7 @@ tests/test_app.py  end-to-end API tests against a real server
 * `sentences(id, norwegian, english, tags, level 1-10, starred, notes, created_at, attempts, correct, last_result, last_at, box 0-6, due_at)`. `tags` is a comma list, lower case, no spaces around commas (`textutil.norm_tags`).
 * `attempts(sentence_id, ts, correct, mode, ms, answer)`.
 * `anki_decks(id = deck number chosen by the user, name, settings JSON, created_at, last_export, exports, last_cards)`.
-* `anki_items(deck_id, sentence_id, exported_at)`: which sentences went into which deck (used by the filter `anki_deck` + `anki_in=yes|no`). Deleting sentences also deletes their `anki_items` rows.
+* `anki_items(deck_id, sentence_id, exported_at)`: which sentences went into which deck (used by the filter `anki_deck` (a number or `any`) + `anki_in=yes|no` and by `decks` in the sentence list). The app cannot see deletions inside Anki; `anki.mark_items` (`POST /api/anki/items`) corrects the record by hand. Deleting sentences also deletes their `anki_items` rows.
 * `words(key = normalized headword, headword, status 'learning'|'known', gloss_en, gloss_fa, cls_en, article, added_at, changed_at)`: My words. A copy of the meaning is kept so lists and decks work without the dictionary.
 * `word_forms(form, key)`: every written form of a saved word (copied from the dictionary when the word is saved), so sentences can be marked without the dictionary.
 * `word_choice(form, key)`: the user's choice of headword for an ambiguous form (*huset* -> *huse*).
@@ -99,6 +99,8 @@ tests/test_app.py  end-to-end API tests against a real server
 * Every audio function takes the database name: `load(db, ...)` returns a `Clip` (`.name`, `.data`, `.read_bytes()`; a recording wins for Norwegian), `synth(db, ...)` returns bytes and stores new audio. For many sentences read `names(con)` once and test with `has(have, ...)`. The browser sends `db` with every `/api/tts` request.
 * `migrate_folder(db)` (run at start-up by `launcher.backup_loop`) copies matching files of the old `audio/` and `recordings/` folders into a database once (`meta` key `audio_folder_moved`); the folders are never deleted by the app.
 * `synth()` tries Edge then Google (when Edge is installed) and locks per (database, name). Long jobs run in a thread with a status dict polled by the browser (`AJOB` for audio, `anki.JOB` for decks).
+* Audio job: one worker, a queue (`_enqueue`; work added while it runs joins it, duplicates are skipped), counts per language in `AJOB["langs"]`, failures kept in `_FAILED` for `retry_job()`. `POST /api/audio/generate` with `preview: true` only counts. In the browser everything goes through `js/audio_job.js` (`audioDialog(target)`, `startAudio(body)`, `pollAudio()`), which draws the chip in the top bar.
+* Filter `audio=ready|no_missing|en_missing` uses the SQL functions `nt_audio` / `nt_rec` that `database.connect` registers; it needs `engine` and `voice` in the filter.
 
 ## Anki export (`anki.py`)
 
@@ -107,6 +109,7 @@ tests/test_app.py  end-to-end API tests against a real server
 * Four templates in `CARD_TYPES` order: listen, translate, dictation, read (template `ord` = index). Each card exists only when its flag field (`Listen`, `Translate`, ...) and its required content are filled (`needs`); the front template is wrapped in `{{#Flag}}{{#Needed}}...` so Anki's own card generation agrees.
 * Note GUID = `"nt" + sha1(deck_id | database | sentence id)`. Same deck number => re-export updates the same notes; a new number => separate notes. Modern Anki matches decks by **name**, not id, so saved deck names must be unique (`save_deck` enforces it).
 * Sub-decks (`subdecks`: none / topic / level) get ids from `_sub_id()`; parent decks of `A::B::C` are created too.
+* Card design (the user asked for colour; a plainer version was rejected): centred, with a coloured frame. The question (`.top` + `.q`) fills the upper part with the tint of the card type and is identical on both sides; the answer (`.a`) comes under it on white. Colours per type: `--listen` blue, `--translate` red, `--dictation` amber, `--read` green, each with `-bg` and `-edge`. Norwegian uses the serif stack `--serif`. Build templates with `_panel`, `_q`, `_a`, `_line`; `words_anki.py` uses the same helpers. Avoid `color-mix` and other new CSS: old Android WebViews show these cards.
 * Card CSS (`CSS`) follows Anki's theme through the `.nightMode` / `.night_mode` classes; colours are CSS variables on `.card`. Templates are plain strings in `TEMPLATES`; a footer block is appended to every template.
 * The footer text is converted by `footer_html()`: HTML escaped, `[label](url)` and bare `http(s)://` / `www.` addresses become links, only `http`, `https` and `mailto` are allowed.
 * The HTML export renders the same templates with `render_template()` (a tiny subset of Anki's syntax: sections, fields, `{{type:Field}}`), embeds audio as `data:` URIs and injects them into `anki_html.PAGE`. The in-app preview uses the same page with `embed=True` and audio URLs pointing at `/api/tts`.
@@ -128,9 +131,9 @@ tests/test_app.py  end-to-end API tests against a real server
 
 ## Frontend (`web/static/js`)
 
-Load order (from `index.html`): `util, state, audio, ui, shell, dashboard, practice_setup, practice_session, library, anki, words, import, settings, events, main`.
+Load order (from `index.html`): `util, state, audio, ui, shell, audio_job, dashboard, practice_setup, practice_session, library, anki, words, import, settings, events, main`.
 
-* `util.js`: `$`, `$$`, `esc` (always escape user text in templates), `LS` (localStorage, keys prefixed `nt_`), formatting helpers, the `ICONS` set and `ic(name, size)`, and the three handler registries `ACT`, `CHG`, `INP`.
+* `util.js`: `$`, `$$`, `esc` (always escape user text in templates), `LS` (saved preferences: kept by the server in `settings.json` under `ui` through `/api/ui`, because localStorage is per port and the port can change; localStorage is only a fallback; a new key must be added to `settings.UI_KEYS`), formatting helpers, the `ICONS` set and `ic(name, size)`, and the three handler registries `ACT`, `CHG`, `INP`.
 * Practice modes are `MODES` in `state.js`; the server stores the mode name as text, so a new mode needs no backend change. `practice_session.js::modeFits` says which modes suit a sentence (Fill the gap >= 2 words, Word order 3-16 words); the gap word (`SES.gap`, `clozePick` prefers My words *to learn*, marks prefetched by `prefetchMarks` in `beginSession`) and the tiles (`SES.order`) are drawn once per card, like the mode.
 * `state.js`: modes, preferences `P` (saved), app state `S` (`S.db` = current database, `S.view`), `NAV`, `api(path, {method, body, params})` which always adds `db`, `engine` and `voice` to the query.
 * `events.js`: one delegated listener per event type:

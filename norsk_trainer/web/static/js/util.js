@@ -4,8 +4,30 @@
 /* ---------- tiny helpers ---------- */
 const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const LS = {get(k, d) { try { const v = localStorage.getItem('nt_' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
-            set(k, v) { try { localStorage.setItem('nt_' + k, JSON.stringify(v)); } catch {} }};
+/* Saved preferences. The server's copy (settings.json) counts: localStorage belongs to one port, and the app may start on another.
+   localStorage is the fallback, and its values move to the server the first time. */
+const LS = {
+  saved: {}, changed: {}, timer: null,
+  local(k) { try { const v = localStorage.getItem('nt_' + k); return v === null ? undefined : JSON.parse(v); } catch { return undefined; } },
+  load() {
+    try { const x = new XMLHttpRequest(); x.open('GET', '/api/ui', false); x.send(); if (x.status !== 200) return; this.saved = JSON.parse(x.responseText); }   /* synchronous: the theme is needed before anything is drawn */
+    catch { return; }
+    for (const k of ['prefs', 'db', 'folds', 'ankiDeck', 'wdeck']) { const v = this.local(k); if (!(k in this.saved) && v !== undefined && v !== null) this.set(k, v); }
+  },
+  get(k, d) { const v = k in this.saved ? this.saved[k] : this.local(k); return v === undefined || v === null ? d : JSON.parse(JSON.stringify(v)); },
+  set(k, v) {
+    this.saved[k] = this.changed[k] = JSON.parse(JSON.stringify(v));
+    try { localStorage.setItem('nt_' + k, JSON.stringify(v)); } catch {}
+    clearTimeout(this.timer); this.timer = setTimeout(() => this.send(), 200);
+  },
+  send() {
+    clearTimeout(this.timer); if (!Object.keys(this.changed).length) return;
+    const body = JSON.stringify(this.changed); this.changed = {};
+    fetch('/api/ui', {method: 'POST', keepalive: true, headers: {'Content-Type': 'application/json'}, body}).catch(() => {});
+  }
+};
+LS.load();
+window.addEventListener('pagehide', () => LS.send());
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const debounce = (f, ms = 250) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => f(...a), ms); }; };
 const ago = ts => { if (!ts) return '–'; const s = Date.now() / 1000 - ts; if (s < 60) return 'just now'; if (s < 3600) return Math.floor(s / 60) + ' min ago';
@@ -43,6 +65,7 @@ const ICONS = {
   target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
   skip: '<polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/>',
   cards: '<rect x="2" y="6" width="14" height="16" rx="2"/><path d="M6 2h13a2 2 0 0 1 2 2v13"/>',
+  copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
   link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
   book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M9 7h7"/><path d="M9 11h5"/>',
   folder: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',

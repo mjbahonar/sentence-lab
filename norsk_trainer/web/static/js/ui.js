@@ -45,3 +45,30 @@ const askText = (title, label, value = '', list = []) => modal({title, body: `<l
 const askLevel = () => modal({title: 'Set level', body: `<label class="f">Level (1 = easiest, 10 = hardest)<select id="mv">${[...Array(10)].map((_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('')}</select></label>`,
   actions: [{label: 'Cancel', value: null}, {label: 'Apply', cls: 'primary', collect: el => $('#mv', el).value}]});
 const confirmBox = (title, text, ok = 'Confirm', danger = false) => modal({title, body: `<p>${text}</p>`, actions: [{label: 'Cancel', value: false}, {label: ok, cls: danger ? 'bad' : 'primary', value: true}]});
+
+/* ---- topic picker: choose several topics; a sentence needs any of them or all of them.
+   TOPICS[id] = {st, changed}: st has `tags` (list) and `tag_mode`, changed() reloads the list. */
+const TOPICS = {};
+const topicParams = st => ({tags: st.tags.join(','), tag_mode: st.tag_mode});
+function topicPicker(id) {
+  const st = TOPICS[id].st; st.tags = st.tags.filter(t => S.tags.some(x => x.tag === t));   /* the list of another database */
+  return `<div class="topics" id="tp-${id}">${topicInner(id)}</div>`;
+}
+function topicInner(id) {
+  const st = TOPICS[id].st, n = st.tags.length;
+  if (!S.tags.length) return '<span class="muted">No topics yet</span>';
+  return `${n > 1 ? `<div class="seg">${[['any', 'Any of them'], ['all', 'All of them']].map(m => `<button class="${st.tag_mode === m[0] ? 'on' : ''}" data-act="tpmode" data-id="${id}" data-v="${m[0]}" aria-pressed="${st.tag_mode === m[0]}">${m[1]}</button>`).join('')}</div>` : `<span class="hint">${n ? 'Click more topics to combine them' : 'Click one or more topics'}</span>`}
+    <div class="row tplist">${S.tags.map(t => `<button class="chip ${st.tags.includes(t.tag) ? 'on' : ''}" data-act="tptag" data-id="${id}" data-v="${esc(t.tag)}" aria-pressed="${st.tags.includes(t.tag)}">${esc(t.tag)} <span class="n">${t.n}</span></button>`).join('')}</div>`;
+}
+const drawTopics = id => { const el = $('#tp-' + id); if (el) el.innerHTML = topicInner(id); };
+Object.assign(ACT, {
+  tptag: b => { const {st, changed} = TOPICS[b.dataset.id], t = b.dataset.v; st.tags = st.tags.includes(t) ? st.tags.filter(x => x !== t) : [...st.tags, t]; drawTopics(b.dataset.id); return changed(); },
+  tpmode: b => { const {st, changed} = TOPICS[b.dataset.id]; st.tag_mode = b.dataset.v; drawTopics(b.dataset.id); return changed(); },
+  /* copy data-t to the clipboard; the icon turns into a tick for a moment */
+  copy: async b => {
+    try { await navigator.clipboard.writeText(b.dataset.t); }
+    catch { const t = document.createElement('textarea'); t.value = b.dataset.t; (b.closest('.modal') || document.body).appendChild(t); t.select(); const ok = document.execCommand('copy'); t.remove(); if (!ok) throw new Error('Copying is not allowed in this browser.'); }
+    b.innerHTML = ic('check', 18); b.classList.add('done'); setTimeout(() => { b.innerHTML = ic('copy', 18); b.classList.remove('done'); }, 1500);
+  }
+});
+const copyBtn = text => `<button class="icon-btn sm copy" data-act="copy" data-t="${esc(text)}" title="Copy “${esc(text)}”" aria-label="Copy">${ic('copy', 18)}</button>`;

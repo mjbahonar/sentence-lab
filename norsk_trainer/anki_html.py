@@ -14,49 +14,52 @@ __CSS__
 html{scroll-behavior:smooth}
 .card{padding:0 0 60px}
 .bar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:12px clamp(12px,3vw,28px);
-  text-align:left;background:color-mix(in srgb,var(--panel) 82%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+  text-align:left;background:var(--panel);border-bottom:1px solid var(--line)}
 .bar h1{margin:0;font-size:18px;font-weight:700;letter-spacing:-.01em}
 .bar .sub{font-size:13px;color:var(--muted)}
 .grow{flex:1}
-.seg{display:inline-flex;padding:3px;gap:2px;border-radius:12px;background:var(--soft);border:1px solid var(--line)}
-.seg button,.chip,.btn{font:inherit;font-size:14px;cursor:pointer;border:0;color:var(--muted);background:transparent;border-radius:9px;padding:6px 12px;font-weight:600}
-.seg button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
-.chip{border:1px solid var(--line);border-radius:99px;padding:5px 12px;display:inline-flex;align-items:center;gap:7px}
+.seg{display:inline-flex;padding:3px;gap:2px;border-radius:8px;background:var(--soft)}
+.seg button,.chip,.btn{font:inherit;font-size:14px;cursor:pointer;border:0;color:var(--muted);background:transparent;border-radius:6px;padding:6px 12px;font-weight:500}
+.seg button.on{background:var(--panel);color:var(--ink)}
+.chip{border:1px solid transparent;border-radius:8px;background:var(--soft);padding:5px 12px;display:inline-flex;align-items:center;gap:7px}
 .chip i{width:8px;height:8px;border-radius:50%;background:var(--tone)}
-.chip.on{color:var(--ink);background:var(--soft);border-color:var(--tone)}
+.chip.on{color:var(--ink)}
 .chip.off{opacity:.55}
-.btn{border:1px solid var(--line);background:var(--panel);color:var(--ink)}
-.btn:hover,.chip:hover{border-color:var(--muted)}
-.btn.primary{background:var(--listen);border-color:var(--listen);color:#fff}
-.nightMode .btn.primary{color:#06202f}
+.btn{border:1px solid transparent;border-radius:8px;background:var(--soft);color:var(--ink)}
+.btn:hover,.chip:hover{border-color:var(--line)}
+:focus-visible{outline:2px solid var(--listen);outline-offset:2px}
+.btn.primary{background:var(--listen);border-color:var(--listen);color:var(--on)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
-main{padding:clamp(16px,4vw,38px) 14px 0}
-.progress{max-width:620px;margin:0 auto 16px;display:flex;align-items:center;gap:12px;font-size:13px;color:var(--muted)}
-.progress .track{flex:1;height:6px;border-radius:9px;background:var(--line);overflow:hidden}
+main{padding:clamp(18px,4vw,40px) 20px 0}
+.progress{max-width:600px;margin:0 auto 18px;display:flex;align-items:center;gap:12px;font-size:13px;color:var(--muted)}
+.progress .track{flex:1;height:4px;border-radius:9px;background:var(--line);overflow:hidden}
 .progress .track b{display:block;height:100%;background:var(--listen);border-radius:9px;transition:width .3s}
 .flip{animation:flip .28s ease}
 @keyframes flip{from{opacity:0;transform:translateY(6px) scale(.985)}to{opacity:1;transform:none}}
-.controls{max-width:620px;margin:18px auto 0;display:flex;gap:10px;justify-content:center}
-.controls .btn{flex:1;max-width:220px;padding:13px 16px;font-size:16px;border-radius:14px}
-.controls .again{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 40%,var(--line))}
-.controls .good{color:var(--good);border-color:color-mix(in srgb,var(--good) 40%,var(--line))}
+.controls{max-width:600px;margin:18px auto 0;display:flex;gap:10px}
+.controls .btn{flex:1;padding:13px 16px;font-size:16px;border-radius:10px}
+.controls .again{color:var(--bad);background:var(--bad-bg)}
+.controls .good{color:var(--good);background:var(--good-bg)}
 kbd{font:600 11px ui-monospace,monospace;padding:1px 6px;border-radius:5px;border:1px solid var(--line);color:var(--muted);margin-left:6px}
-.done{max-width:520px;margin:0 auto;text-align:center}
 .done .big{font-size:54px;font-weight:700;margin:14px 0 4px}
 .grid{display:grid;gap:16px;max-width:1240px;margin:0 auto}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;break-inside:avoid}
-.pair .nt{padding:22px 18px 18px;border-radius:22px;max-width:none}
-.pair .no{font-size:23px;margin-top:16px}.pair .en.big{font-size:21px}
-.pair .stage .replay-button svg{width:64px;height:64px}
-.side{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin:0 0 6px 6px;text-align:left}
-.search{font:inherit;font-size:14px;padding:7px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);min-width:180px}
+.pair>div{display:flex;flex-direction:column}
+.pair .nt{width:100%;box-sizing:border-box;max-width:none;border-radius:18px}
+.pair .top{padding-top:16px}.pair .q{padding:18px 18px 22px}.pair .a{padding:20px 18px 18px}
+.pair .no{font-size:24px}.pair .ask{font-size:21px}.pair .en{font-size:17px}.pair .en.lead{font-size:20px}
+.pair .stage .replay-button svg{width:68px;height:68px}
+.pair .typeans{font-size:20px!important}
+.done .q{padding-bottom:34px}
+.side{font-size:13px;color:var(--muted);margin:0 0 6px}
+.search{font:inherit;font-size:14px;padding:7px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);min-width:180px}
 .empty{color:var(--muted);padding:40px}
 .embed{min-height:0!important;padding-bottom:0}
 .embed .bar{display:none}
 .embed main{padding:10px 8px}
 .embed .grid{gap:12px}
 @media (max-width:540px){.pair{grid-template-columns:1fr}}
-@media print{.bar,.controls,.progress{display:none!important} .card{background:#fff} .pair{page-break-inside:avoid} .nt{box-shadow:none}}
+@media print{.bar,.controls,.progress{display:none!important} .card{background:#fff} .pair{page-break-inside:avoid}}
 </style>
 </head>
 <body class="card">
@@ -127,8 +130,8 @@ function render() {
   if (!queue.length) { m.innerHTML = '<p class="empty">No cards. Turn on a card type above.</p>'; return; }
   if (pos >= queue.length) {
     const total = stats.good + stats.again;
-    m.innerHTML = `<div class="nt done flip"><div class="kind"><i></i>Finished</div><div class="big">${total ? Math.round(100 * stats.good / total) : 0}%</div>
-      <p class="prompt">${stats.good} good · ${stats.again} again</p><div class="controls"><button class="btn" id="re">Start again</button><button class="btn primary" id="sh">Shuffle and start</button></div></div>`;
+    m.innerHTML = `<div class="nt done flip"><div class="top"><span class="kind">Finished</span></div><div class="q"><div class="big">${total ? Math.round(100 * stats.good / total) : 0}%</div>
+      <p class="prompt">${stats.good} good · ${stats.again} again</p><div class="controls"><button class="btn" id="re">Start again</button><button class="btn primary" id="sh">Shuffle and start</button></div></div></div>`;
     $('#re').onclick = () => restart(); $('#sh').onclick = () => { shuffle(); restart(); };
     return;
   }
