@@ -674,6 +674,21 @@ class AppTest(unittest.TestCase):
         self.call("words/set", "POST", {"status": "", "items": [item]}, db="Ord")
         self.assertEqual(self.call("words/marks", "POST", {"forms": ["gikk"]}, db="Ord")[1]["marks"], {})
 
+    def test_subdecks_by_card_type(self):
+        import sqlite3
+        from norsk_trainer import anki
+        opts = anki.parse_options({"name": "N::A", "deck_id": 5, "types": ["translate", "read"], "subdecks": "type"})
+        rows = [{"id": i, "norwegian": "Hei %d" % i, "english": "Hi", "tags": [], "level": 1, "notes": ""} for i in (1, 2)]
+        data, notes, cards = anki.build_apkg(rows, opts, {})
+        self.assertEqual((notes, cards), (2, 4))
+        path = Path(_TMP.name) / "type.anki2"
+        path.write_bytes(zipfile.ZipFile(io.BytesIO(data)).read("collection.anki2"))
+        con = sqlite3.connect(str(path))
+        names = {int(k): v["name"] for k, v in json.loads(con.execute("SELECT decks FROM col").fetchone()[0]).items()}
+        got = sorted((names[d], o) for d, o in con.execute("SELECT did, ord FROM cards"))
+        con.close()
+        self.assertEqual(got, [("N::A::Read", 3)] * 2 + [("N::A::Translate", 1)] * 2)
+
     def test_preferences_are_kept_on_the_server(self):
         self.assertEqual(self.call("ui", "POST", {"prefs": {"skin": "calm", "theme": "dark"}, "evil": 1})[0], 200)
         self.assertEqual(self.call("ui", "POST", {"db": "X"})[0], 200)

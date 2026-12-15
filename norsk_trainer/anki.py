@@ -198,7 +198,7 @@ def clean_name(name):
 
 
 
-SUBDECKS = ("none", "topic", "level")
+SUBDECKS = ("none", "type", "topic", "level")
 FORMATS = ("apkg", "html")
 
 
@@ -318,8 +318,10 @@ def _tags(r):
     return r["tags"] if isinstance(r["tags"], list) else [t for t in (r["tags"] or "").split(",") if t]
 
 
-def group_of(r, how):
-    """Sub-deck name of a sentence ("" = the main deck)."""
+def group_of(r, how, kind=""):
+    """Sub-deck name of one card of a sentence ("" = the main deck). kind: its card type."""
+    if how == "type":
+        return dict((k, label) for k, label, _ in CARD_TYPES)[kind]
     if how == "topic":
         t = _tags(r)
         return clean_name(t[0].replace("::", " ")) if t else "No topic"
@@ -430,10 +432,10 @@ def build_apkg(rows, opts, media):
         anki_tags = " ".join(["norsk_trainer"] + [_anki_tag(t) for t in tags] + (["level_%s" % r["level"]] if r.get("level") else []))
         notes.append((nid, guid, MODEL_ID, now, -1, " %s " % anki_tags, "\x1f".join(vals[f] for f in FIELDS),
                       vals["Norwegian"], _csum(vals["Norwegian"]), 0, ""))
-        g = group_of(r, opts.get("subdecks"))
-        full = opts["name"] + "::" + g if g else opts["name"]
-        decks.setdefault(full, _sub_id(did, full))
-        for o, _ in card_kinds(vals):
+        for o, k in card_kinds(vals):
+            g = group_of(r, opts.get("subdecks"), k)
+            full = opts["name"] + "::" + g if g else opts["name"]
+            decks.setdefault(full, _sub_id(did, full))
             cards.append([nid, o, decks[full]])
     if not cards:
         raise ApiError(400, "No cards could be made. Listen and Dictation cards need audio, Translate cards need English.")
@@ -514,8 +516,8 @@ def html_cards(rows, opts, audio_key):
     cards = []
     for i, r in enumerate(rows):
         vals = note_values(r, opts, sound)
-        g = group_of(r, opts.get("subdecks"))
         for _, k in card_kinds(vals):
+            g = group_of(r, opts.get("subdecks"), k)
             cards.append({"t": k, "s": i, "g": g, "f": render_template(TEMPLATES[k][0], vals, False),
                           "b": render_template(TEMPLATES[k][1], vals, True),
                           "q": "%s %s" % (_strip_html(vals["Norwegian"]), _strip_html(vals["English"]))})
