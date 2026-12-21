@@ -297,3 +297,7 @@ The tests start the real server on a free port with a temporary data folder, so 
 * **The microphone does not work in Shadowing:** allow it with the icon in the address bar. Browsers allow the microphone only at `127.0.0.1` / `localhost` or on https pages.
 * **Special letters look wrong in Excel after exporting CSV:** the export includes a byte-order mark so Excel opens it correctly; use Data → From Text/CSV if it still does not.
 * **An Excel file is not read:** save it as `.xlsx` (not the old `.xls`) or export it as CSV.
+
+## License
+
+[MIT](LICENSE): free to use, change and share, as long as the copyright notice stays with it.
