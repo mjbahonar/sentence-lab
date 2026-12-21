@@ -17,20 +17,9 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-_TMP = tempfile.TemporaryDirectory()
-os.environ["NORSK_DATA_DIR"] = _TMP.name           # must be set before the package is imported
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from harness import _TMP, CSV, AppCase
 
-from norsk_trainer import config, dictionary, launcher  # noqa: E402
-from norsk_trainer.web.handler import Handler, Server  # noqa: E402
-
-dictionary.GUESS = Path(_TMP.name) / "no-such-folder"   # never find a real dictionary on the test machine
-
-CSV = ("Norwegian,English,Tags,Level\n"
-       "Jeg har en bil.,I have a car.,transport,1\n"
-       "Bussen er rask.,The bus is fast.,\"transport, adjectives\",2\n"
-       "Det regner i dag.,It rains today.,weather,3\n"
-       "jeg har en bil,duplicate of the first,,1\n").encode("utf-8")
+from sentence_lab import config, dictionary, launcher
 
 
 def make_xlsx(rows):
@@ -122,38 +111,7 @@ def make_dictionary(folder):
     con.close()
 
 
-class AppTest(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        config.ensure_dirs()
-        cls.port = launcher.find_free_port(18765)
-        cls.httpd = Server((config.HOST, cls.port), Handler)
-        threading.Thread(target=cls.httpd.serve_forever, daemon=True).start()
-        cls.base = "http://%s:%d" % (config.HOST, cls.port)
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.httpd.shutdown()
-        cls.httpd.server_close()
-        dictionary.close_cache()
-
-    # --- helpers
-    def call(self, path, method="GET", body=None, raw=None, **query):
-        url = "%s/api/%s?%s" % (self.base, path, urllib.parse.urlencode(query))
-        data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
-        req = urllib.request.Request(url, data=data, method=method)
-        try:
-            with urllib.request.urlopen(req) as r:
-                return r.status, json.loads(r.read())
-        except urllib.error.HTTPError as e:
-            return e.code, json.loads(e.read())
-
-    def new_db(self, name, csv_bytes=CSV, **opts):
-        self.assertEqual(self.call("dbs", "POST", {"name": name})[0], 200)
-        _, p = self.call("import/preview", "POST", raw=csv_bytes, db=name, filename="x.csv")
-        body = {"token": p["token"], "sheet": p["sheet"], "has_header": p["has_header"], "mapping": p["mapping"], **opts}
-        return self.call("import/commit", "POST", body, db=name)[1]
-
+class AppTest(AppCase):
     # --- tests
     def test_database_lifecycle(self):
         self.assertEqual(self.call("dbs", "POST", {"name": "Life"})[0], 200)
@@ -233,7 +191,7 @@ class AppTest(unittest.TestCase):
 
     def test_static_files_are_safe(self):
         html = urllib.request.urlopen(self.base + "/").read().decode()
-        self.assertIn("Norsk Trainer", html)
+        self.assertIn("Sentence Lab", html)
         self.assertEqual(urllib.request.urlopen(self.base + "/static/js/util.js").status, 200)
         for bad in ("/static/../config.py", "/static/%2e%2e/config.py", "/static/nothing.js"):
             with self.assertRaises(urllib.error.HTTPError) as cm:
@@ -278,7 +236,7 @@ class AppTest(unittest.TestCase):
 
     def test_daily_backups_once_per_day_and_pruned(self):
         import datetime
-        from norsk_trainer import database
+        from sentence_lab import database
         self.new_db("Safe")
         base = datetime.date(2026, 1, 1)
         for i in range(5):
@@ -304,7 +262,7 @@ class AppTest(unittest.TestCase):
 
     def test_one_file_backups_transfer_and_reset(self):
         import sqlite3
-        from norsk_trainer import database, tts
+        from sentence_lab import database, tts
         self.new_db("Move")
         rows = self.call("sentences", db="Move")[1]["rows"]
         a, b = rows[0], rows[1]
@@ -373,7 +331,7 @@ class AppTest(unittest.TestCase):
             self.call("dbs/delete", "POST", {"name": n})
 
     def test_audio_is_saved_per_voice(self):
-        from norsk_trainer import tts
+        from sentence_lab import tts
         old = tts.HAS_EDGE
         try:
             tts.HAS_EDGE = True
@@ -389,7 +347,7 @@ class AppTest(unittest.TestCase):
     def test_subtitle_studio_package_brings_recordings(self):
         import io as _io
         import zipfile as _zip
-        from norsk_trainer import tts
+        from sentence_lab import tts
         clip = b"ID3" + b"\x01" * 600
         buf = _io.BytesIO()
         with _zip.ZipFile(buf, "w") as z:
@@ -421,11 +379,11 @@ class AppTest(unittest.TestCase):
     def test_anki_deck_export(self):
         import sqlite3
         import time as _time
-        from norsk_trainer import anki, tts
+        from sentence_lab import anki, tts
         self.new_db("Deck")
         rows = self.call("sentences", db="Deck")[1]["rows"]
         self.assertEqual(len(rows), 3)
-        from norsk_trainer import database
+        from sentence_lab import database
         with database.session("Deck") as con:    # audio saved for two sentences; the third cannot be made (no network in tests)
             for r in rows[:2]:
                 tts.store(con, tts.audio_name(r["norwegian"], "no", "google"), "tts", b"ID3" + r["norwegian"].encode() + b"\0" * 400)
@@ -495,7 +453,7 @@ class AppTest(unittest.TestCase):
         self.assertEqual(self.call("anki/decks", db="Deck")[1]["decks"], [])
 
     def test_library_topics_decks_and_audio_filters(self):
-        from norsk_trainer import anki, database, tts
+        from sentence_lab import anki, database, tts
         self.new_db("Lib")
         get = lambda **q: self.call("sentences", db="Lib", **q)[1]
         self.assertEqual(get(tags="transport,weather")["total"], 3)
@@ -530,7 +488,7 @@ class AppTest(unittest.TestCase):
 
     def test_audio_job_counts_per_language_and_retries(self):
         import time as _time
-        from norsk_trainer import tts
+        from sentence_lab import tts
         self.new_db("Job")
         body = {"langs": ["no", "en"], "engine": "google"}
         p = self.call("audio/generate", "POST", dict(body, preview=True), db="Job")[1]
@@ -569,7 +527,7 @@ class AppTest(unittest.TestCase):
 
     def test_dictionary_and_my_words(self):
         import sqlite3
-        from norsk_trainer import tts, words_anki
+        from sentence_lab import tts, words_anki
         csv = ("Norwegian,English\nVi bor i huset.,We live in the house.\nVi gikk i Oslo.,We walked in Oslo.\n"
                "Vi gikk til bensinstasjonen.,We walked to the petrol station.\n").encode("utf-8")
         self.new_db("Ord", csv)
@@ -676,7 +634,7 @@ class AppTest(unittest.TestCase):
 
     def test_subdecks_by_card_type(self):
         import sqlite3
-        from norsk_trainer import anki
+        from sentence_lab import anki
         opts = anki.parse_options({"name": "N::A", "deck_id": 5, "types": ["translate", "read"], "subdecks": "type"})
         rows = [{"id": i, "norwegian": "Hei %d" % i, "english": "Hi", "tags": [], "level": 1, "notes": ""} for i in (1, 2)]
         data, notes, cards = anki.build_apkg(rows, opts, {})

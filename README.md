@@ -1,30 +1,61 @@
-# Norsk Trainer
+# Sentence Lab
 
-Practise Norwegian sentences in your browser. Import your own Excel list, then train by **listening**, **translating**, **dictation** or **reading**. The app remembers every answer, schedules reviews for you and shows your progress on a dashboard.
+**Learn any language with your own sentences.** Import a list, or write sentences yourself, then practise them by listening, translating, dictation, word order and **shadowing** (record yourself and compare with the speaker). The app schedules your reviews, shows your progress, and turns your sentences into **Anki decks** and **MP3 drills** for the road.
 
-Everything runs on your own computer. There is nothing to install except Python.
+It runs on your own computer, in your browser. No account, no subscription, nothing to install except Python.
 
-**راهنمای فارسی:** [README_fa.md](README_fa.md) (a short guide to every feature, in Persian).
+![Shadowing: the speaker and your own recording on the same time scale](docs/shadowing.png)
+
+**راهنمای فارسی:** [README_fa.md](README_fa.md) (a short guide to every feature, in Persian)
+
+## What it does
+
+* **87 languages, one database for each.** Every database has its own practice language and translation language: Spanish with English, English with Persian, Arabic with English, or **only English, without translations**. Right-to-left scripts and languages without spaces between words are supported.
+* **Seven ways to practise:** listen, translate, dictation, read, fill the gap, word order, shadowing.
+* **Spaced repetition:** sentences come back just before you forget them.
+* **Natural voices** (Microsoft Edge neural voices or Google), saved inside your database, so practice works offline afterwards.
+* **Anki decks** with audio and four card types, for Anki, AnkiDroid and AnkiMobile, or one HTML page that needs no Anki at all.
+* **MP3 drill:** one audio file with pauses to repeat, for a walk or the car.
+* **Dashboard:** streak, accuracy, results by level and topic, hardest sentences.
+* **Your data stays with you:** one file per database, automatic backups, export and import.
+* For Norwegian there is more: click any word for its meaning, forms and recorded pronunciation ([Words and dictionary](#words-and-dictionary-norwegian)).
+
+| | |
+|---|---|
+| ![Dashboard](docs/dashboard.png) | ![Library](docs/library.png) |
+| ![Practice modes](docs/practice.png) | ![MP3 drill](docs/mp3-drill.png) |
+| ![Persian, dark theme](docs/persian-dark.png) | |
 
 ## Quick start
 
 1. Install **Python 3.8 or newer** from [python.org](https://www.python.org/downloads/).
-2. Unzip this folder and open a terminal in it.
-3. Start the app:
+2. Download the app: the zip of the [latest release](https://github.com/mjbahonar/sentence-lab/releases/latest), or
+
+   ```
+   git clone https://github.com/mjbahonar/sentence-lab.git
+   ```
+3. Open a terminal in its folder and start it (on Windows you can double-click `run.bat`):
 
    ```
    python run.py          (on macOS / Linux you may need: python3 run.py)
    ```
 
-The program checks that its port is free (it starts at 8765 and uses the next free port if that one is busy), starts a small local server, confirms that it answers, and opens your browser. Press `Ctrl+C` in the terminal to stop it.
+Your browser opens by itself. Press `Ctrl+C` in the terminal to stop the app. If its port (8765) is busy it uses the next free one.
 
-**Optional, for nicer voices:** `pip install -r requirements.txt` adds natural Norwegian neural voices. Without it the app uses Google Translate speech, which works well too.
+**Recommended, for natural voices:** `pip install -r requirements.txt` adds the free Edge neural voices. Without them the app uses Google Translate speech. Some languages, such as Persian, have only Edge voices.
 
 ## First steps in the app
 
-1. **Create a database.** A database holds your sentences and your progress. You can have several, for example "A1" and "Work".
-2. **Import your Excel file** (Import page). Check the detected columns, then import. Importing the same file twice is safe, duplicates are skipped.
-3. **Practise.** Pick a mode and which sentences you want, then start.
+1. **Create a database.** Choose the language you practise and the language of the translations, or *No translation*.
+2. **Add sentences.** Import an Excel or CSV file (Import page), or write them one by one (Library → *Add sentence*). Importing the same file twice is safe, duplicates are skipped.
+3. **Practise.** Tick one or more modes, choose which sentences, and start.
+
+## Languages
+
+* The languages of the open database are shown at the top; click them (or **Settings → Languages**) to change them. This changes names, voices and card texts. Your sentences are not translated. After an export to Anki the languages are fixed, because those cards belong to them: make a new database for another language.
+* **Voices** are chosen per language in **Settings → Voices**; the button next to each voice plays it. English, Spanish, Arabic and others have voices of many countries.
+* Without a translation language, *Translate* and *Read* are hidden, in practice and in Anki. *Fill the gap* and *Word order* need words with spaces between them, so they are hidden for Chinese, Japanese, Thai and a few others.
+* Typed answers are compared without case and punctuation, and without the short vowel marks of Arabic, Persian and Hebrew. In languages without spaces they are compared character by character.
 
 ## Excel / CSV format
 
@@ -32,14 +63,14 @@ The first row can contain column names. These are recognised automatically:
 
 | Column | Recognised names | Notes |
 |---|---|---|
-| Norwegian | Norwegian, Norsk | required |
-| English | English, Engelsk | the translation |
+| Sentence | the name of the language you practise (Spanish, Español), or Sentence, Text, Phrase, Front | required |
+| Translation | the name of the translation language (English), or Translation, Meaning, Back | optional |
 | Tags | Tags, Topic, Category | separate several with commas, for example `food, past tense` |
 | Level | Level, Nivå | a number from 1 (easiest) to 10 (hardest) |
 
-You can change the column matching on the preview screen, choose another sheet, say what happens with duplicates (skip, update, add again), add an extra tag to everything you import (for example `week-1`) and set a level for rows that have none. CSV and TSV files work too.
+You can change the column matching on the preview screen, choose another sheet, say what happens with duplicates (skip, update, add again), add an extra tag to everything you import (for example `week-1`) and set a level for rows that have none. CSV and TSV files work too. Without column names the first column is the sentence and the second the translation; a plain list with one sentence per line is fine for a database without translations.
 
-**From Subtitle Studio (real audio).** Subtitle Studio (the `sub-audio` app) can export the sentences of a video as a `.norsk.zip`: the sentences, their translation, your tags and level, and the real audio clip of each sentence. Import that `.zip` here like any other file. The clips are kept in `norsk_data/recordings/` and are played instead of the computer voice everywhere (practice, Anki, HTML). Clearing the voice cache does not remove them.
+**From Subtitle Studio (real audio).** Subtitle Studio (the `sub-audio` app) can export the sentences of a video as a `.lab.zip` (older versions: `.norsk.zip`, which works too): the sentences, their translation, your tags and level, and the real audio clip of each sentence. Import that `.zip` here like any other file. The clips are kept inside the database and are played instead of the computer voice everywhere (practice, Anki, HTML). Clearing the voice cache does not remove them.
 
 ## Practice
 
@@ -47,16 +78,28 @@ You can change the column matching on the preview screen, choose another sheet, 
 
 | Mode | What happens |
 |---|---|
-| Listen | You hear the Norwegian sentence and say or type what it means. |
-| Translate | You read the English and say or type it in Norwegian. |
-| Dictation | You hear the Norwegian and type what you heard. |
-| Read | You read the Norwegian and recall the meaning. |
-| Fill the gap | One word of the Norwegian sentence is missing (with the English as a clue). Type it. Words you marked *To learn* are hidden first. |
+| Listen | You hear the sentence and say or type what it means. |
+| Translate | You read the translation and say or type the sentence. |
+| Dictation | You hear the sentence and type what you heard. |
+| Read | You read the sentence and recall the meaning. |
+| Fill the gap | One word is missing (with the translation as a clue). Type it. In Norwegian, words you marked *To learn* are hidden first. |
 | Word order | The words of the sentence are mixed up. Tap them in the right order (`Backspace` takes the last one back). |
+| Shadowing | You repeat after the speaker, record yourself and compare the two. |
 
 Tick one or more modes; with several ticked, each sentence uses one of them at random. Fill the gap needs at least 2 words, Word order 3 to 16 words; shorter or longer sentences use another ticked mode. **Hint** shows the first letter of the missing word, or the next word in Word order.
 
-**Show answer** reveals the Norwegian text and the English text, each with its own play button. If you typed an answer, the words are compared with the correct sentence and the differences are highlighted. You then mark the sentence **Got it** or **Not yet**. The time of every answer is stored.
+**Show answer** reveals the sentence and its translation, each with its own play button. If you typed an answer, it is compared with the correct sentence and the differences are highlighted. You then mark the sentence **Got it** or **Not yet**. The time of every answer is stored.
+
+### Shadowing
+
+Shadowing means saying a sentence right after (or together with) a native speaker, copying the rhythm and melody.
+
+1. Press the **microphone** (or `Space`). The browser asks once for permission.
+2. **After the speaker:** the sentence is played, then it is your turn; the recording stops by itself when you are silent. **Together:** you speak while the sentence plays. Use headphones, so that only your voice is recorded.
+3. Your recording is played at once. **Hear both** plays the speaker and then you. The two waves have the same time scale, so you see where you were slower or paused.
+4. Record again as often as you like, change the speed, or hide the text. Then mark *Got it* or *Not yet* yourself: the app does not judge your pronunciation.
+
+Your recordings stay in the memory of the browser tab. They are never saved or sent anywhere, and are gone at the next sentence. Keys: `Space` record or stop, `R` speaker, `M` your voice, `B` both.
 
 **Choosing sentences.** Filter by level range and by topic (any or all of the selected tags), then pick the order:
 
@@ -78,20 +121,35 @@ Other options: session size, audio speed (0.6x to 1.2x), shuffle, automatic audi
 
 **Spaced repetition.** Each sentence sits in a box from 0 to 6. A right answer moves it up one box and schedules the next review after 1, 3, 7, 14, 30 and 60 days. A wrong answer moves it down two boxes and brings it back in 10 minutes. Box 5 and higher counts as mastered.
 
-**Keyboard:** `Space` or `Enter` show answer, `1` or `→` got it, `2` or `←` not yet, `R` replay Norwegian, `E` play English, `S` star, `H` hint.
+**Keyboard:** `Space` or `Enter` show answer, `1` or `→` got it, `2` or `←` not yet, `R` replay the sentence, `E` play the translation, `S` star, `H` hint.
 
 ## Library (monitor and bulk actions)
 
-Browse every sentence with its level, accuracy, status (New, Learning, Mastered, Due), last practice time, next review, **the Anki decks it was exported to** and its saved audio (NO / EN). Narrow windows hide some columns. Search, sort by any column and combine filters: status, level, **several topics at once** (*Any of them* or *All of them*), in an Anki deck or not, audio missing or saved. The active filters are listed above the table; click one to remove it. Select rows (or "all N matching") and practise them, make an Anki deck or audio, add a topic, or open **More…**: level, topics, star, make due now, reset progress, remove from a deck's list.
+Browse every sentence with its level, accuracy, status (New, Learning, Mastered, Due), last practice time, next review, **the Anki decks it was exported to** and its saved audio (one mark per language). Narrow windows hide some columns. Search, sort by any column and combine filters: status, level, **several topics at once** (*Any of them* or *All of them*), in an Anki deck or not, audio missing or saved. The active filters are listed above the table; click one to remove it. Select rows (or "all N matching") and practise them, make an Anki deck or audio, add a topic, or open **More…**: level, topics, star, make due now, reset progress, remove from a deck's list.
 
 **Deleted cards in Anki?** The app cannot see what you do inside Anki. Click the Anki column of a sentence and untick the deck, use **More… → Remove from a deck's list** for many, or **Empty its list** in the deck's settings when you deleted the whole deck. Only the app's list changes; export again to get the cards back.
 
-**Make audio** shows first how many Norwegian and English files are missing. While it works, the top bar of every page shows the progress per language; click it for details, to stop, or to try failed files again. You can start more while it runs: it joins the queue.
- Click the pencil to edit a sentence and see its full answer history with times.
+**Make audio** shows first how many files are missing in each language. While it works, the top bar of every page shows the progress per language; click it for details, to stop, or to try failed files again. You can start more while it runs: it joins the queue.
 
-## Words and dictionary
+Click the pencil to edit a sentence and see its full answer history with times.
 
-Norsk Trainer can read the dictionaries saved by [Anki Card Generator](https://github.com/mjbahonar/Anki-Card-Generator) (Lexin, with English and Persian meanings). It only reads them, even while Anki Card Generator is running, and nothing goes online. The first time, open the **Words** page and choose the dictionary folder (the `Cache` folder of Anki Card Generator; when it sits next to this project as `Meaning-Ankidroid/Cache` it is found by itself).
+## MP3 drill
+
+**Library → MP3 drill** makes one audio file of the sentences shown (or of the selected ones), for a walk, the car or before sleep.
+
+| Style | What you hear |
+|---|---|
+| Listen and repeat | the sentence, a pause to say it, and again; the translation before or after it, or not at all |
+| Say it yourself | the translation, a pause to say the sentence, then the right answer |
+| Just listen | the sentences one after the other, without long pauses |
+
+Choose how many sentences, their order, how often each one is played and how long the pauses are; the pause always fits the length of the sentence. The window shows how long the file will be. Missing audio is made first. With the file comes a text file (`.lrc`): put it next to the MP3 with the same name, and many music players show the sentences while they play.
+
+*Play it slowly first*, and real recordings in another audio format, need the free program [ffmpeg](https://ffmpeg.org). Everything else works without it.
+
+## Words and dictionary (Norwegian)
+
+This part works in databases for Norwegian. Sentence Lab can read the dictionaries saved by [Anki Card Generator](https://github.com/mjbahonar/Anki-Card-Generator) (Lexin, with English and Persian meanings). It only reads them, even while Anki Card Generator is running, and nothing goes online. The first time, open the **Words** page and choose the dictionary folder (the `Cache` folder of Anki Card Generator; when it sits next to this project as `Meaning-Ankidroid/Cache` it is found by itself).
 
 The whole feature can be switched off in **Settings → Dictionary** (or with *turn the dictionary off* at the bottom of the Words page): the Words page disappears and sentences become plain text again.
 
@@ -119,12 +177,12 @@ The **Anki** page turns sentences into a ready-to-import Anki deck (`.apkg`) wit
 
 | Card type | Front | Back |
 |---|---|---|
-| Listen (main) | Norwegian audio | Norwegian and English text |
-| Translate (main) | English text | Norwegian text and audio |
-| Dictation | Norwegian audio and a typing box | your typing compared with the sentence |
-| Read | Norwegian text | English text and audio |
+| Listen (main) | audio | sentence and translation |
+| Translate (main) | translation | sentence and audio |
+| Dictation | audio and a typing box | your typing compared with the sentence |
+| Read | sentence | translation and audio |
 
-4. Options: order of new cards (**in order** or **random**), **sub-decks** by card type, by topic or by level (for example `Norsk::A1::Listen` or `Norsk::A1::food`), English audio on the back, and which files to make. **Info at the end of every card**: a note in a small info box under each card (on the back, optionally on the front too), for example a source or a link. Write links as `[text](https://…)`, paste a web address, or use **Insert link**. The **card preview** shows the front and back of every card of a sentence in light or dark.
+4. Options: order of new cards (**in order** or **random**), **sub-decks** by card type, by topic or by level (for example `Spanish::A1::Listen` or `Spanish::A1::food`), audio of the translation on the back, and which files to make. **Info at the end of every card**: a note in a small info box under each card (on the back, optionally on the front too), for example a source or a link. Write links as `[text](https://…)`, paste a web address, or use **Insert link**. The **card preview** shows the front and back of every card of a sentence in light or dark.
 5. **Build**. Audio that is not saved yet is downloaded first with your voice setting (each failed file is tried again), then the files download. The list shows which sentences already have audio, the summary says how many files are missing (with **Download now**), and if some audio still cannot be downloaded the result names those sentences and offers **Try again**.
 
 * **Anki deck (.apkg)**: open it with Anki (double-click, or File → Import), AnkiDroid or AnkiMobile. The cards follow Anki's light or dark theme. Anki joins decks by name, so two saved decks cannot share a name. Exporting the same deck again updates its cards instead of adding copies (a deck exported before the footer field existed needs **Merge note types** ticked once in Anki's import window); "Copy as new deck" gives a new number and therefore a separate set of cards.
@@ -136,27 +194,27 @@ Daily goal and streak, accuracy, minutes practised, due reviews, a 30-day activi
 
 ## Audio
 
-* **Google Translate speech** (default): free, needs an internet connection. It uses the same endpoint as the listen button on translate.google.com. It is unofficial, so it may be limited or change; for personal practice it works well.
-* **Edge neural voices** (optional, `pip install edge-tts`): natural Pernille, Iselin and Finn voices.
+* **Edge neural voices** (free, `pip install edge-tts`): natural voices for 76 of the languages, several for most of them. Used first when installed.
+* **Google Translate speech**: works without installing anything. It uses the same endpoint as the listen button on translate.google.com. It is unofficial, so it may be limited or change; for personal practice it works well.
 * **Browser voices**: work offline, quality depends on your device.
 
 Audio is saved inside the database file, so each sentence is only downloaded once and the database takes its audio along when you move it. Audio is saved separately for each voice, so switching voices never plays an old recording. Use "Make audio" on the dashboard or in the Library to prepare everything in advance; after that practice works without internet. If no server audio is available the app falls back to your browser's voice automatically.
 
-The layout adapts to phones (bottom navigation, sentence cards in the Library, finger-sized buttons). By default the app only accepts connections from this computer (`HOST` in `norsk_trainer/config.py`), so a phone cannot reach it unless you change that setting.
+The layout adapts to phones (bottom navigation, sentence cards in the Library, finger-sized buttons). By default the app only accepts connections from this computer (`HOST` in `sentence_lab/config.py`), so a phone cannot reach it unless you change that setting.
 
 ## Your data
 
-Everything is stored in the `norsk_data/` folder next to the program. **Each database is one file** (`norsk_data/databases/<name>.db`) with everything in it: sentences, progress, My words, Anki decks, real recordings and voice audio. To move to another computer, that one file is enough: **Settings → Databases → Export** it, and on the other computer use **Import database** (or copy the file into its `databases` folder).
+Everything is stored in the `lab_data/` folder next to the program. **Each database is one file** (`lab_data/databases/<name>.db`) with everything in it: sentences, progress, My words, Anki decks, real recordings and voice audio. To move to another computer, that one file is enough: **Settings → Databases → Export** it, and on the other computer use **Import database** (or copy the file into its `databases` folder).
 
 * **Export** asks whether to include your progress and the voice audio. Without progress you get a clean copy to share or to start again; sentences, decks and real recordings are always included.
-* **Backups** (Settings → Backups): automatic every week (or every day, or off), the last 5 are kept (you can change both). They go to `norsk_data/backups/<name>/` and contain everything except voice audio, which is made again when needed, so they stay small. **Back up now** makes one at once, **Restore** puts one back (a copy of the current state is made first, and the voice audio of the database is kept).
-* **Progress** (Settings → Progress): **Export progress** saves the practice history, review schedule, stars and My words as a small `.json` file; **Import progress** adds it to a database with the same sentences (matched by their Norwegian text, answers are never counted twice). **Reset progress** starts again from zero (optionally also My words and stars); a backup is made first.
+* **Backups** (Settings → Backups): automatic every week (or every day, or off), the last 5 are kept (you can change both). They go to `lab_data/backups/<name>/` and contain everything except voice audio, which is made again when needed, so they stay small. **Back up now** makes one at once, **Restore** puts one back (a copy of the current state is made first, and the voice audio of the database is kept).
+* **Progress** (Settings → Progress): **Export progress** saves the practice history, review schedule, stars and My words as a small `.json` file; **Import progress** adds it to a database with the same sentences (matched by their text, answers are never counted twice). **Reset progress** starts again from zero (optionally also My words and stars); a backup is made first.
 
-Older versions kept audio in `norsk_data/audio/` and `norsk_data/recordings/`. At start-up that audio is copied into the databases once; afterwards those two folders are not used any more and can be deleted. The dictionary cache `norsk_data/dict_cache.sqlite3` can be deleted at any time.
+Older versions kept audio in `lab_data/audio/` and `lab_data/recordings/`. At start-up that audio is copied into the databases once; afterwards those two folders are not used any more and can be deleted. The dictionary cache `lab_data/dict_cache.sqlite3` can be deleted at any time.
 
-To keep your data somewhere else, set the environment variable `NORSK_DATA_DIR` to a folder before starting.
+To keep your data somewhere else, set the environment variable `SENTENCE_LAB_DATA` to a folder before starting.
 
-Nothing leaves your computer except the text of a sentence when audio is created with Google or Edge, and microphone audio if you use speech recognition (handled by your browser).
+Nothing leaves your computer except the text of a sentence when audio is created with Google or Edge, and microphone audio if you use the speech recognition button (handled by your browser). Shadowing recordings never leave the page.
 
 ## Command line
 
@@ -164,23 +222,25 @@ Nothing leaves your computer except the text of a sentence when audio is created
 python run.py                 start and open the browser
 python run.py --port 9000     try port 9000 first
 python run.py --no-browser    do not open the browser
-python -m norsk_trainer       same as run.py
+python -m sentence_lab        same as run.py
 ```
 
 ## Project structure
 
 ```
-norsk-trainer/
+sentence-lab/
 ├── run.py                      start the app
 ├── requirements.txt            optional extras
 ├── README.md
 ├── README_fa.md                guide in Persian
 ├── AGENTS.md                   technical guide for coding agents
-├── tests/test_app.py           automated tests
-└── norsk_trainer/
+├── docs/                       pictures for this page
+├── tests/                      automated tests
+└── sentence_lab/
     ├── config.py               paths and constants
     ├── errors.py               ApiError
     ├── textutil.py             tag / level / duplicate-key helpers
+    ├── languages.py            the languages, their voices, the two languages of a database
     ├── database.py             SQLite schema, connections, create / rename / delete
     ├── filters.py              one WHERE builder shared by library, bulk, export, practice
     ├── sentences.py            list, add, edit, bulk actions, tags, export
@@ -192,25 +252,34 @@ norsk-trainer/
     ├── dictionary.py           reads Anki Card Generator's dictionaries (read only)
     ├── words.py                My words, vocabulary of the sentences, one-new-word sentences
     ├── words_anki.py           Anki deck of My words
-    ├── settings.py             server settings and preferences (theme, voice, …) in norsk_data/settings.json
+    ├── settings.py             server settings and preferences (theme, voice, …) in lab_data/settings.json
     ├── backups.py              automatic and manual backups, restore
     ├── transfer.py             export / import of databases and progress, reset progress
     ├── tts.py                  speech (Google / Edge), audio cache, background job
+    ├── drill.py                MP3 drill: joins the clips to one file
     ├── launcher.py             free-port check, server start, browser opening
     └── web/
         ├── router.py           @route decorator, Req, Raw
         ├── handler.py          HTTP server
         ├── static_files.py     serves web/static safely
         ├── routes/             thin API modules: system, databases, sentences,
-        │                       importing, practice, audio, anki, words
+        │                       importing, practice, audio, anki, drill, words
         └── static/
             ├── index.html
             ├── css/            base, components, views, responsive, layout, theme-calm
-            └── js/             util, state, audio, ui, shell, audio_job, dashboard, practice_setup,
-                                practice_session, library, anki, words, import, settings, events, main
+            └── js/             util, state, lang, audio, ui, shell, audio_job, dashboard, practice_setup,
+                                practice_session, shadow, library, drill, anki, words, import, settings, events, main
 ```
 
 Rules of the design: route modules only translate HTTP into function calls, all logic lives in the plain modules next to `config.py`, and each browser view is one JavaScript file that registers its own click and change handlers.
+
+## Coming from Norsk Trainer
+
+Sentence Lab is the new name of Norsk Trainer (version 2.0). Nothing has to be converted:
+
+* Put the new version in the same folder, or copy your `norsk_data` folder next to the new one. If `norsk_data` is there, the app keeps using it (instead of `lab_data`). `NORSK_DATA_DIR` still works too.
+* Your databases open as *Norwegian → English*, with all progress and audio.
+* Your Anki decks stay the same decks. For Norwegian with English the cards, their note type (still called "Norsk Trainer" inside Anki) and their numbers did not change, so exporting again updates your existing cards and keeps their review history.
 
 ## Tests
 
@@ -224,6 +293,7 @@ The tests start the real server on a free port with a temporary data folder, so 
 
 * **The browser did not open:** open the address printed in the terminal, for example `http://127.0.0.1:8765/`.
 * **Port busy:** nothing to do, the app moves to the next free port and prints it.
-* **No sound:** check your internet connection (Google speech), try Settings → Voice → Browser voices, or press "Test Norwegian".
-* **Æ, ø, å look wrong in Excel after exporting CSV:** the export includes a byte-order mark so Excel opens it correctly; use Data → From Text/CSV if it still does not.
+* **No sound:** check your internet connection (Google speech), try Settings → Voices → Browser voices, or play the voice test there.
+* **The microphone does not work in Shadowing:** allow it with the icon in the address bar. Browsers allow the microphone only at `127.0.0.1` / `localhost` or on https pages.
+* **Special letters look wrong in Excel after exporting CSV:** the export includes a byte-order mark so Excel opens it correctly; use Data → From Text/CSV if it still does not.
 * **An Excel file is not read:** save it as `.xlsx` (not the old `.xls`) or export it as CSV.

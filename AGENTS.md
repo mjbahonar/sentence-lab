@@ -1,10 +1,10 @@
 # AGENTS.md: technical guide for coding agents
 
-This file is for AI coding agents (and humans) changing Norsk Trainer. `README.md` is the user manual; this file explains how the code is built, the rules it follows and the traps to avoid.
+This file is for AI coding agents (and humans) changing Sentence Lab (called Norsk Trainer until 1.3.1). `README.md` is the user manual; this file explains how the code is built, the rules it follows and the traps to avoid.
 
 ## What it is
 
-A local web app for practising Norwegian sentences. A Python server (standard library only) serves a single-page app written in plain JavaScript (no framework, no build step). Data lives in one SQLite file per "database". Audio comes from Google Translate speech or optional Edge neural voices and is cached on disk. Sentences can be exported as Anki decks (`.apkg`) and as one self-contained HTML study page.
+A local web app for practising sentences of any language. A Python server (standard library only) serves a single-page app written in plain JavaScript (no framework, no build step). Data lives in one SQLite file per "database". Audio comes from Google Translate speech or optional Edge neural voices and is stored in the database. Sentences can be exported as Anki decks (`.apkg`) and as one self-contained HTML study page.
 
 ## Commands
 
@@ -14,29 +14,32 @@ python run.py --port 9000 --no-browser     other port, no browser
 python -m unittest discover -s tests -v    all tests (start the real server on a free port, temp data folder)
 ```
 
-Set `NORSK_DATA_DIR` to a temporary folder when you run the app for manual checks, so the user's real `norsk_data/` is never touched:
+Set `SENTENCE_LAB_DATA` (or its old name `NORSK_DATA_DIR`) to a temporary folder when you run the app for manual checks, so the user's real data (`norsk_data/` from the old name, else `lab_data/`) is never touched:
 
 ```
-NORSK_DATA_DIR=/tmp/nt-data python run.py --port 8801 --no-browser
+SENTENCE_LAB_DATA=/tmp/lab-data python run.py --port 8801 --no-browser
 ```
 
 ## Hard rules
 
 * **Standard library only, Python 3.8+.** No new runtime dependencies. `edge-tts` is the single optional extra and must stay optional (`tts.HAS_EDGE`). Do not use syntax newer than 3.8 (no `match`, no `dict | dict`, no `str.removeprefix`).
 * **No frontend build.** Scripts are loaded in order by `web/static/index.html` and share globals. Keep that order when adding files.
-* **Route modules stay thin.** `web/routes/*.py` only turn HTTP into function calls; all logic lives in the plain modules in `norsk_trainer/`.
+* **Route modules stay thin.** `web/routes/*.py` only turn HTTP into function calls; all logic lives in the plain modules in `sentence_lab/`.
 * **One JavaScript file per view**, each registering its own handlers (see "Frontend").
-* **Never touch the user's data** in tests or manual checks (use `NORSK_DATA_DIR`).
+* **Never touch the user's data** in tests or manual checks (use `SENTENCE_LAB_DATA`).
 * **Security:** the server listens on `127.0.0.1` only (`config.HOST`). `web/handler.py::_foreign` rejects requests from other websites (Origin / Host checks, DNS rebinding). Keep it. Static files are served through `static_files.py`, which blocks `../`.
-* Update `README.md` (user manual) and this file when behaviour or structure changes. Add or extend a test in `tests/test_app.py` for new API behaviour.
+* Update `README.md` (user manual), `README_fa.md` and this file when behaviour or structure changes.
+* **Old data and decks must keep working.** Names that look outdated are on purpose: columns `norwegian` / `english`, the filters `no_missing` / `en_missing`, `missing_no`, the localStorage prefix `nt_`, the progress kind `norsk-trainer-progress`, the note types "Norsk Trainer" and "Norsk Trainer Words", the tag `norsk_trainer`, GUID prefixes, and the audio names of the first voices.
+* Add or extend a test in `tests/` for new API behaviour.
 
 ## Layout
 
 ```
-run.py, norsk_trainer/__main__.py   entry points -> launcher.main()
-norsk_trainer/
+run.py, sentence_lab/__main__.py   entry points -> launcher.main()
+sentence_lab/
   config.py        paths (DATA_DIR, DB_DIR, BACKUP_DIR, STATIC_DIR; AUDIO_DIR / RECORDINGS_DIR only for moving old audio), constants, VERSION
   errors.py        ApiError(status, msg): raise it for any user-facing error; the handler turns it into JSON
+  languages.py     the table of languages (Google?, Edge voices, RTL, no spaces) and the two languages of a database
   database.py      SCHEMA (CREATE IF NOT EXISTS, run on every connect = the migration mechanism), session(),
                    create / rename / delete databases, row_dict()
   filters.py       build_where(params): the ONE filter used by library, bulk actions, export, practice, Anki
@@ -45,6 +48,7 @@ norsk_trainer/
   practice.py      session queue strategies, Leitner spaced repetition (INTERVALS, MASTERED_BOX in config)
   stats.py         dashboard numbers
   tts.py           Google / Edge speech, audio stored in the database (table audio), background audio job (AJOB)
+  drill.py         MP3 drill: joins saved clips frame by frame with silent frames, writes .mp3 + .lrc, own job
   backups.py       automatic backups (settings backup_every / backup_keep), copy_db(), restore
   transfer.py      export / import of a database file and of progress (.json), reset progress
   anki.py          Anki export: saved decks, note type + templates + card CSS, .apkg writer, HTML export, build job
@@ -56,9 +60,11 @@ norsk_trainer/
   launcher.py      free-port search, server start, browser opening
   web/handler.py   ThreadingHTTPServer + request dispatch, origin checks, JSON / Raw responses
   web/router.py    @route(method, regex), Req (query, json(), session()), Raw (non-JSON responses)
-  web/routes/      system, databases, sentences, importing, practice, audio, anki, words
+  web/routes/      system, databases, sentences, importing, practice, audio, anki, drill, words
   web/static/      index.html, css/ (base tokens, components, views, responsive, layout, theme-calm), js/ (see below)
-tests/test_app.py  end-to-end API tests against a real server
+tests/harness.py         temporary data folder + real server (AppCase)
+tests/test_app.py        end-to-end API tests
+tests/test_languages.py  other languages, their decks, the MP3 drill
 ```
 
 ## Backend conventions
@@ -74,6 +80,13 @@ tests/test_app.py  end-to-end API tests against a real server
 * Schema changes: add `CREATE TABLE IF NOT EXISTS` / `CREATE INDEX IF NOT EXISTS` to `database.SCHEMA`. Adding a column to an existing table needs an explicit, idempotent `ALTER TABLE` guarded by `PRAGMA table_info`.
 * Every request opens its own connection (`database.session`). Background threads (audio job, Anki build) must open their own session too and must not keep `sqlite3.Row` objects from a closed connection: convert with `row_dict()` first.
 * Selections from the UI arrive either as `{"ids": [...]}` or `{"all_matching": true, "filter": {...}}`; resolve them with `sentences.select_ids(con, body)`.
+
+### Languages (`languages.py`)
+
+* Each database has a pair `(target, translation)`; translation `""` = none. It is stored in `meta` (`lang_target`, `lang_trans`); without these keys the database is from before 2.0 and is `("no", "en")`. Read it with `languages.pair(con)` or `languages.of_db(name)`. `sentences.norwegian` always holds the practice language, `sentences.english` the translation. Never hard-code `"no"` / `"en"` in shared code.
+* `set_pair` refuses (409) once a deck was exported: its cards belong to the languages.
+* Codes are Google's (`no`, `zh-CN`, `fa`); `locale(code)` gives `nb-NO` etc. for browsers and Anki. The voice parameter of every request is a comma list with one voice per language; `voice_for(code, voice)` picks the right one. Edge's list of voices leaves out some that still work (Sonia, Denise, Katja): do not regenerate the table blindly. `EDGE_EN` (Sonia) must stay the English default.
+* `NO_SPACES` languages have no Fill the gap / Word order and are compared by character.
 
 ### Tables
 
@@ -96,16 +109,22 @@ tests/test_app.py  end-to-end API tests against a real server
 
 * **A database is one file with everything in it**, audio included: table `audio(name, kind, data, created_at)`. `kind` is `tts` (made by a voice, may be deleted: `clear_cache(db)`, backups leave it out) or `rec` (a real recording, cannot be made again: never delete it).
 * `audio_name(text, lang, engine, voice)` is the row name. The default voice keeps the legacy name `sha1(lang|text)` (the file names of older versions); other voices add `|voice`. Do not change this scheme. `rec_name(text)` = `sha1("rec|" + text)`.
-* Every audio function takes the database name: `load(db, ...)` returns a `Clip` (`.name`, `.data`, `.read_bytes()`; a recording wins for Norwegian), `synth(db, ...)` returns bytes and stores new audio. For many sentences read `names(con)` once and test with `has(have, ...)`. The browser sends `db` with every `/api/tts` request.
+* Every audio function takes the database name: `load(db, ...)` returns a `Clip` (`.name`, `.data`, `.read_bytes()`; a recording wins for the practice language), `synth(db, ...)` returns bytes and stores new audio. For many sentences read `names(con)` once and test with `has(have, ...)`. The browser sends `db` with every `/api/tts` request.
 * `migrate_folder(db)` (run at start-up by `launcher.backup_loop`) copies matching files of the old `audio/` and `recordings/` folders into a database once (`meta` key `audio_folder_moved`); the folders are never deleted by the app.
 * `synth()` tries Edge then Google (when Edge is installed) and locks per (database, name). Long jobs run in a thread with a status dict polled by the browser (`AJOB` for audio, `anki.JOB` for decks).
 * Audio job: one worker, a queue (`_enqueue`; work added while it runs joins it, duplicates are skipped), counts per language in `AJOB["langs"]`, failures kept in `_FAILED` for `retry_job()`. `POST /api/audio/generate` with `preview: true` only counts. In the browser everything goes through `js/audio_job.js` (`audioDialog(target)`, `startAudio(body)`, `pollAudio()`), which draws the chip in the top bar.
 * Filter `audio=ready|no_missing|en_missing` uses the SQL functions `nt_audio` / `nt_rec` that `database.connect` registers; it needs `engine` and `voice` in the filter.
 
+### MP3 drill (`drill.py`)
+
+* Clips are 24 kHz mono MP3 (Edge 48, Google 64 kbit/s), so `mp3_frames` + `SILENT` frames are joined without encoding. `_length_frame` writes the Xing header (duration, seeking), `_id3` the title and text. Clips of another format (recordings) go through ffmpeg; without it the computer voice replaces them (`JOB["replaced"]`). Slow playback needs ffmpeg too.
+* `script(o, sec, translated)` is the order of one sentence; `plan()` estimates length and missing audio with the same function.
+
 ## Anki export (`anki.py`)
 
 * The `.apkg` is written by hand: a zip with `collection.anki2` (SQLite, legacy schema version 11), a `media` JSON index and media files named `0`, `1`, ... It is verified to import into current Anki desktop.
-* **One note type, `MODEL_ID = 1733000000001`, name "Norsk Trainer".** Its `FIELDS` list is part of the public contract: **only append fields, never rename, remove or reorder.** Changing the fields makes Anki treat the note type as different; users then have to tick "Merge note types" when importing (this already happened once, when `Footer` and `FooterFront` were added).
+* **Two note types** (`NoteType`, chosen by `note_type(langs)`): `NORSK` for `("no", "en")` and `LAB` (`LAB_MODEL_ID = 1733000000003`, "Sentence Lab") for all other pairs, with the language names and codes as fields. `_templates()` builds both. **`NORSK` must stay byte for byte as in 1.3.1** (id, fields, templates, CSS, tag): compare an export of an old database with the old version when you touch it.
+* `NORSK`: `MODEL_ID = 1733000000001`, name "Norsk Trainer". Its `FIELDS` list is part of the public contract: **only append fields, never rename, remove or reorder.** Changing the fields makes Anki treat the note type as different; users then have to tick "Merge note types" when importing (this already happened once, when `Footer` and `FooterFront` were added). `LAB_FIELDS` follows the same rule.
 * Four templates in `CARD_TYPES` order: listen, translate, dictation, read (template `ord` = index). Each card exists only when its flag field (`Listen`, `Translate`, ...) and its required content are filled (`needs`); the front template is wrapped in `{{#Flag}}{{#Needed}}...` so Anki's own card generation agrees.
 * Note GUID = `"nt" + sha1(deck_id | database | sentence id)`. Same deck number => re-export updates the same notes; a new number => separate notes. Modern Anki matches decks by **name**, not id, so saved deck names must be unique (`save_deck` enforces it).
 * Sub-decks (`subdecks`: none / type / topic / level; `type` is per card, the others per sentence) get ids from `_sub_id()`; parent decks of `A::B::C` are created too.
@@ -115,7 +134,7 @@ tests/test_app.py  end-to-end API tests against a real server
 * The HTML export renders the same templates with `render_template()` (a tiny subset of Anki's syntax: sections, fields, `{{type:Field}}`), embeds audio as `data:` URIs and injects them into `anki_html.PAGE`. The in-app preview uses the same page with `embed=True` and audio URLs pointing at `/api/tts`.
 * Saved decks in the UI (`js/anki.js`): there are no unsaved drafts. **New deck** / **Copy as new deck** open a dialog and create the deck at once (`POST /api/anki/decks` with `create: true`, which refuses an existing number). Every later change marks the deck dirty and is saved 600 ms later (`akChanged` -> `akSaveNow`), always into the database the deck belongs to (`A.formDb`), before switching decks or building, and with a `keepalive` request on `pagehide`. A refused save (empty or duplicate name) shows the server message under the name field.
 * Build job (`start` -> `_run` thread): download missing audio (2 tries each, then one more pass for failures, stops after 8 failures in a row), build the requested files into `DATA_DIR/exports/`, record the export in `anki_items`, report `downloaded`, `missing`, `missing_examples` in `status()`.
-* To check a change against real Anki without touching the user's profile, use Anki's bundled Python (Windows: `%LOCALAPPDATA%\AnkiProgramFiles\.venv\Scripts\python.exe`) with `anki.collection.Collection` on a temporary file and `import_anki_package(...)`, then inspect `col.find_cards(...)`, `card.question()`, `card.answer()`.
+* To check a change against real Anki without touching the user's profile, use Anki's own packages with a matching Python (Anki 26.11 on Windows: `PYTHONPATH="C:\Program Files\Anki\app_packages" PYTHONDONTWRITEBYTECODE=1 py -3.13`) with `anki.collection.Collection` on a temporary file and `import_anki_package(...)`, then inspect `col.find_cards(...)`, `card.question()`, `card.answer()`.
 
 ## Dictionary and words (`dictionary.py`, `words.py`)
 
@@ -131,16 +150,18 @@ tests/test_app.py  end-to-end API tests against a real server
 
 ## Frontend (`web/static/js`)
 
-Load order (from `index.html`): `util, state, audio, ui, shell, audio_job, dashboard, practice_setup, practice_session, library, anki, words, import, settings, events, main`.
+Load order (from `index.html`): `util, state, lang, audio, ui, shell, audio_job, dashboard, practice_setup, practice_session, shadow, library, drill, anki, words, import, settings, events, main`.
 
 * `util.js`: `$`, `$$`, `esc` (always escape user text in templates), `LS` (saved preferences: kept by the server in `settings.json` under `ui` through `/api/ui`, because localStorage is per port and the port can change; localStorage is only a fallback; a new key must be added to `settings.UI_KEYS`), formatting helpers, the `ICONS` set and `ic(name, size)`, and the three handler registries `ACT`, `CHG`, `INP`.
+* `lang.js`: `LX.t` / `LX.s` (codes of the open database, `LX.s` may be `''`), `tName()`, `sName()`, `trOf(row)` (translation or `''`), `tAttr()` / `sAttr()` (`lang` + `dir` for an element with such text; always use them), `fill('{t} … {s}')`, `voiceParam()`, `normTxt` / `pieces` (comparing answers), `modeOn(mode)`. After changing the database call `renderShell()`.
+* `shadow.js`: Shadowing. `shRecord` -> `shTake` (MediaRecorder, level meter, stops after silence), `SH.gen` marks the card and `SH.turn` the current action, so late results are dropped; `shStop()` switches everything off and must run whenever the card or page changes. Recordings are never uploaded or saved. To test without a microphone replace `navigator.mediaDevices.getUserMedia` with a stream from a `MediaStreamAudioDestinationNode`.
 * Practice modes are `MODES` in `state.js`; the server stores the mode name as text, so a new mode needs no backend change. `practice_session.js::modeFits` says which modes suit a sentence (Fill the gap >= 2 words, Word order 3-16 words); the gap word (`SES.gap`, `clozePick` prefers My words *to learn*, marks prefetched by `prefetchMarks` in `beginSession`) and the tiles (`SES.order`) are drawn once per card, like the mode.
 * `state.js`: modes, preferences `P` (saved), app state `S` (`S.db` = current database, `S.view`), `NAV`, `api(path, {method, body, params})` which always adds `db`, `engine` and `voice` to the query.
 * `events.js`: one delegated listener per event type:
   * `data-act="name"` on a clickable element -> `ACT.name(el, event)`
   * `data-chg="name"` -> `CHG.name(el)` on change
   * `data-inp="name"` -> `INP.name(el)` on input, debounced **per field** (250 ms)
-  * `data-play="text" data-lang="no|en"` plays audio
+  * `data-play="text" data-lang="<code>"` plays audio
   Errors thrown by handlers become toasts.
 * `shell.js`: page frame, `TITLES`, `route()` maps `#/view` to `vDashboard`, `vPractice`, `vLibrary`, `vWords`, `vAnki`, `vImport`, `vSettings`.
 * `ui.js`: `toast`, `modal({title, body, actions, onOpen})` (Promise; an action with `collect(el)` returns its value or `false` to keep the dialog open), `askText`, `askLevel`, `confirmBox`.
@@ -151,8 +172,8 @@ Themes: `P.skin` (`SKINS` in state.js) sets `html[data-skin]`; light/dark (`P.th
 
 ## Testing and checking
 
-* **Real recordings (Subtitle Studio packages).** A `.zip` with one top-level `.csv` (`Norwegian, English, Tags, Level, Audio`) and the MP3s its `Audio` column names (`importer.read_package`; an `.xlsx` is told apart by `[Content_Types].xml`). On import every named clip is saved with `tts.save_recording(con, norwegian, bytes)` as a `rec` row, also for duplicates. `tts.load(db, text, "no", ...)` returns it for every voice, so practice, Anki and HTML export use it with no other change; `clear_cache()` never touches it. `/api/tts` is `no-cache` so a recording imported later replaces audio the browser already heard; `?rec=1` serves only a recording (404 otherwise), used by `AU.play` in browser-voice mode. The packages are written by Subtitle Studio (`nt_export.py` in the `sub-audio` repo) — keep the column names in step.
-* `tests/test_app.py` sets `NORSK_DATA_DIR` to a temporary folder before importing the package, starts the server on a free port and calls the API with `urllib`. Network speech is not available in tests: write fake audio files with `tts.audio_path(...)` and replace `tts.synth` with a function that raises.
+* **Real recordings (Subtitle Studio packages).** A `.zip` with one top-level `.csv` (`Sentence, Translation, Tags, Level, Audio`; older: `Norwegian, English, …`) and the MP3s its `Audio` column names (`importer.read_package`; an `.xlsx` is told apart by `[Content_Types].xml`). On import every named clip is saved with `tts.save_recording(con, norwegian, bytes)` as a `rec` row, also for duplicates. `tts.load(db, text, "no", ...)` returns it for every voice, so practice, Anki and HTML export use it with no other change; `clear_cache()` never touches it. `/api/tts` is `no-cache` so a recording imported later replaces audio the browser already heard; `?rec=1` serves only a recording (404 otherwise), used by `AU.play` in browser-voice mode. The packages are written by Subtitle Studio (`nt_export.py` in the `sub-audio` repo) — keep the column names in step.
+* `tests/harness.py` sets `NORSK_DATA_DIR` to a temporary folder before importing the package, starts the server on a free port and calls the API with `urllib`. Network speech is not available in tests: write fake audio files with `tts.audio_path(...)` and replace `tts.synth` with a function that raises.
 * For UI changes, start the app with a temporary `NORSK_DATA_DIR`, create a database through the API (`POST /api/dbs`, `POST /api/import/preview`, `POST /api/import/commit`) and look at the page in a browser. Check light and dark theme and a phone-width layout (bottom navigation below 900 px).
 
 ## Releases

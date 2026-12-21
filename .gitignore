@@ -1,4 +1,5 @@
 norsk_data/
+lab_data/
 __pycache__/
 *.pyc
 .venv/
