@@ -67,7 +67,7 @@ class LanguageTest(AppCase):
         def cols(first_row, langs):
             m, header = guess_mapping([first_row], None, langs)
             return m["norwegian"], m["english"], header
-        new, old = ["Sentence", "Translation", "Tags", "Level", "Audio"], ["Norwegian", "English", "Tags", "Level", "Audio"]    # Subtitle Studio
+        new, old = ["Sentence", "Translation", "Tags", "Level", "Audio"], ["Norwegian", "English", "Tags", "Level", "Audio"]    # Sub Studio
         for langs in (("no", "en"), ("es", "en"), ("ar", "fa")):
             self.assertEqual(cols(new, langs), (0, 1, True))
             self.assertEqual(cols(old, langs), (0, 1, True))

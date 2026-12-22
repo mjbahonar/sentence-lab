@@ -1,7 +1,7 @@
 """Reading Excel/CSV files and importing their rows into a database.
 
 The .xlsx reader only uses the standard library (an .xlsx file is a zip of XML files).
-A Subtitle Studio package is a .zip with one .csv (Sentence, Translation, Tags, Level, Audio) and the
+A Sub Studio package is a .zip with one .csv (Sentence, Translation, Tags, Level, Audio) and the
 audio clips it names; on import each clip becomes the sentence's recording (tts.save_recording).
 """
 import csv
@@ -68,7 +68,7 @@ def read_xlsx(data):
 
 
 def read_package(data):
-    """(zip, csv member) of a Subtitle Studio package, else None (an .xlsx is a zip too, but has no .csv)."""
+    """(zip, csv member) of a Sub Studio package, else None (an .xlsx is a zip too, but has no .csv)."""
     if data[:2] != b"PK":
         return None
     try:
@@ -107,7 +107,7 @@ def parse_table(filename, data, sheet=None):
     except ApiError:
         raise
     except Exception as e:
-        raise ApiError(400, "Could not read this file (%s). Use .xlsx, .csv or a Subtitle Studio .zip." % e)
+        raise ApiError(400, "Could not read this file (%s). Use .xlsx, .csv or a Sub Studio .zip." % e)
     rows = [[str(c).strip() for c in r] for r in rows if any(str(c).strip() for c in r)]
     return names, sheet, rows
 

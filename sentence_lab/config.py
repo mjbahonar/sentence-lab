@@ -15,7 +15,7 @@ DATA_DIR = Path(os.environ.get("SENTENCE_LAB_DATA") or os.environ.get("NORSK_DAT
                 or (_OLD_DATA if _OLD_DATA.is_dir() else PROJECT_ROOT / "lab_data")).resolve()
 DB_DIR = DATA_DIR / "databases"
 AUDIO_DIR = DATA_DIR / "audio"              # only read once: older versions kept audio here (now inside each database)
-RECORDINGS_DIR = DATA_DIR / "recordings"   # real recordings imported with sentences (Subtitle Studio packages)
+RECORDINGS_DIR = DATA_DIR / "recordings"   # real recordings imported with sentences (Sub Studio packages)
 BACKUP_DIR = DATA_DIR / "backups"
 BACKUP_KEEP = 14            # daily backups kept per database
 STATIC_DIR = PACKAGE_DIR / "web" / "static"

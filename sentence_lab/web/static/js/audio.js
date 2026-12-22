@@ -7,7 +7,7 @@ const AU = {
   async play(text, lang, btn) {
     this.stop(); if (!text) return; btn?.classList.add('playing');
     const rate = +P.rate || 1, gen = this.gen;
-    if (P.engine === 'browser' && lang === LX.t) {   // a real recording (Subtitle Studio) still wins over the browser voice
+    if (P.engine === 'browser' && lang === LX.t) {   // a real recording (Sub Studio) still wins over the browser voice
       try { await this.file(text, lang, rate, true); btn?.classList.remove('playing'); return; } catch { if (gen !== this.gen) return; }
     }
     try { if (P.engine === 'browser') await this.speak(text, lang, rate); else await this.file(text, lang, rate); }

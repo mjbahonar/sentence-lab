@@ -44,7 +44,7 @@ sentence_lab/
                    create / rename / delete databases, row_dict()
   filters.py       build_where(params): the ONE filter used by library, bulk actions, export, practice, Anki
   sentences.py     list / add / edit, bulk actions, tags, CSV / JSON export, select_ids()
-  importer.py      .xlsx reader (zip + XML, no openpyxl), CSV / TSV, Subtitle Studio .zip packages, column guessing, import with duplicate rules
+  importer.py      .xlsx reader (zip + XML, no openpyxl), CSV / TSV, Sub Studio .zip packages, column guessing, import with duplicate rules
   practice.py      session queue strategies, Leitner spaced repetition (INTERVALS, MASTERED_BOX in config)
   stats.py         dashboard numbers
   tts.py           Google / Edge speech, audio stored in the database (table audio), background audio job (AJOB)
@@ -174,7 +174,7 @@ Themes: `P.skin` (`SKINS` in state.js) sets `html[data-skin]`; light/dark (`P.th
 
 ## Testing and checking
 
-* **Real recordings (Subtitle Studio packages).** A `.zip` with one top-level `.csv` (`Sentence, Translation, Tags, Level, Audio`; older: `Norwegian, English, …`) and the MP3s its `Audio` column names (`importer.read_package`; an `.xlsx` is told apart by `[Content_Types].xml`). On import every named clip is saved with `tts.save_recording(con, norwegian, bytes)` as a `rec` row, also for duplicates. `tts.load(db, text, "no", ...)` returns it for every voice, so practice, Anki and HTML export use it with no other change; `clear_cache()` never touches it. `/api/tts` is `no-cache` so a recording imported later replaces audio the browser already heard; `?rec=1` serves only a recording (404 otherwise), used by `AU.play` in browser-voice mode. The packages are written by Subtitle Studio (`nt_export.py` in the `sub-audio` repo) — keep the column names in step.
+* **Real recordings (Sub Studio packages).** A `.zip` with one top-level `.csv` (`Sentence, Translation, Tags, Level, Audio`; older: `Norwegian, English, …`) and the MP3s its `Audio` column names (`importer.read_package`; an `.xlsx` is told apart by `[Content_Types].xml`). On import every named clip is saved with `tts.save_recording(con, norwegian, bytes)` as a `rec` row, also for duplicates. `tts.load(db, text, "no", ...)` returns it for every voice, so practice, Anki and HTML export use it with no other change; `clear_cache()` never touches it. `/api/tts` is `no-cache` so a recording imported later replaces audio the browser already heard; `?rec=1` serves only a recording (404 otherwise), used by `AU.play` in browser-voice mode. The packages are written by Sub Studio (`nt_export.py` in the `sub-audio` repo) — keep the column names in step.
 * `tests/harness.py` sets `NORSK_DATA_DIR` to a temporary folder before importing the package, starts the server on a free port and calls the API with `urllib`. Network speech is not available in tests: write fake audio files with `tts.audio_path(...)` and replace `tts.synth` with a function that raises.
 * For UI changes, start the app with a temporary `NORSK_DATA_DIR`, create a database through the API (`POST /api/dbs`, `POST /api/import/preview`, `POST /api/import/commit`) and look at the page in a browser. Check light and dark theme and a phone-width layout (bottom navigation below 900 px).
 

@@ -5,7 +5,7 @@ let IMP = null;
 const colName = i => (i >= 26 ? colName(Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + i % 26);
 function vImport() {
   IMP = null;
-  $('#view').innerHTML = `<div class="steps"><div class="card"><h3>Add sentences to “${esc(S.db)}”</h3><p class="sub">Choose an Excel (.xlsx) or CSV file, or a <b>.zip from Subtitle Studio</b> (sentences with their real audio). One row is one sentence. Columns called <b>${tName()}</b>${LX.s ? `, <b>${sName()}</b>` : ''}, <b>Tags</b> and <b>Level</b> are found automatically, and you can check everything before it is added.${LX.s ? '' : ' A plain text file with one sentence per line works too.'}</p>
+  $('#view').innerHTML = `<div class="steps"><div class="card"><h3>Add sentences to “${esc(S.db)}”</h3><p class="sub">Choose an Excel (.xlsx) or CSV file, or a <b>.zip from Sub Studio</b> (sentences with their real audio). One row is one sentence. Columns called <b>${tName()}</b>${LX.s ? `, <b>${sName()}</b>` : ''}, <b>Tags</b> and <b>Level</b> are found automatically, and you can check everything before it is added.${LX.s ? '' : ' A plain text file with one sentence per line works too.'}</p>
     <label class="drop" id="drop">${ic('upload', 38)}<b>Drop your file here or click to choose</b><span class="muted">Sentences that already exist are skipped, so importing twice is safe.</span><input type="file" id="file" accept=".xlsx,.xlsm,.csv,.tsv,.txt,.zip" hidden></label></div></div>`;
   const drop = $('#drop');
   ['dragover', 'dragenter'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
@@ -24,7 +24,7 @@ function drawImport() {
   const m = IMP.mapping, col = sel => `<option value="-1">None</option>` + Array.from({length: IMP.ncols}, (_, i) => `<option value="${i}" ${+sel === i ? 'selected' : ''}>Column ${colName(i)}${IMP.has_header && IMP.header[i] ? ' – ' + esc(IMP.header[i]) : ''}</option>`).join('');
   const cell = (r, i) => (+i >= 0 ? esc(r[+i] ?? '') : '<span class="muted">–</span>');
   const file = `<div class="card"><div class="row spread"><h3 style="margin:0">${esc(IMP.filename)}</h3><span class="muted">${IMP.total} rows found</span></div>
-    ${IMP.package ? `<p class="sub">${ic('volume', 16)} Subtitle Studio package: <b>${IMP.audio}</b> of ${IMP.total} sentences come with their own recording. It is used instead of the computer voice everywhere (practice, Anki, HTML).</p>` : ''}
+    ${IMP.package ? `<p class="sub">${ic('volume', 16)} Sub Studio package: <b>${IMP.audio}</b> of ${IMP.total} sentences come with their own recording. It is used instead of the computer voice everywhere (practice, Anki, HTML).</p>` : ''}
     <div class="row" style="margin:12px 0">${IMP.sheets.length > 1 ? `<label class="f">Sheet<select data-chg="imp-sheet">${IMP.sheets.map(s => `<option ${s === IMP.sheet ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>` : ''}
       <label class="switch" style="margin-top:20px"><input type="checkbox" data-chg="imp-hdr" ${IMP.has_header ? 'checked' : ''}> First row contains column names</label></div>`;
   const match = `<div class="maprow">${[['norwegian', tName() + ' sentence'], ...(LX.s ? [['english', sName() + ' translation']] : []), ['tags', 'Tags'], ['level', 'Level (1-10)']].map(k => `<label class="f">${k[1]}<select data-chg="imp-map" data-k="${k[0]}" style="width:100%">${col(m[k[0]])}</select></label>`).join('')}</div>`;
