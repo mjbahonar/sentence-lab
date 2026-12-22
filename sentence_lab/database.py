@@ -104,10 +104,12 @@ def connect(name, must_exist=True):
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA foreign_keys=ON")
     con.executescript(SCHEMA)
-    from . import languages, tts       # here, because tts imports this module
+    from . import languages, textutil, tts       # here, because tts imports this module
     langs = languages.pair(con)        # role 0 = practice language, 1 = translation
     con.create_function("nt_audio", 4, lambda t, role, engine, voice: tts.audio_name((t or "").strip(), langs[role], engine, voice))
     con.create_function("nt_rec", 1, tts.rec_name)
+    con.create_function("nt_word", 4, lambda t, role, words, start: int(bool(langs[role]) and textutil.has_word(
+        t, words, bool(start), langs[role] not in languages.NO_SPACES)))
     con.create_function("nt_translated", 0, lambda: 1 if langs[1] else 0)
     return con
 

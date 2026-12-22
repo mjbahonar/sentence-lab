@@ -42,6 +42,7 @@
   .lib td.c-aud{margin-left:auto}
   .lib td.nor .row{flex-wrap:nowrap}
   .bulk{gap:6px}
+  .pcard kbd,.kbd-tip{display:none}
   .bulk .btn{flex:1 1 auto}
   .toolbar>*{flex:1 1 auto}
   .toolbar .grow{flex-basis:100%}

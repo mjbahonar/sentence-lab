@@ -15,9 +15,9 @@ const cur = () => SES.queue[SES.i];
 const pwords = t => [...String(t || '').matchAll(WRE)].map(m => ({w: m[0], i: m.index}));
 const modeFits = (k, s) => { const n = pwords(s.norwegian).length;
   return modeOn(k) && (trOf(s) || k !== 'translate') && (k !== 'cloze' || n >= 2) && (k !== 'order' || (n >= 3 && n <= 16)); };
-/* which word to hide: one of My words "to learn" if there is one, else a longer word that is not a name */
+/* which word to hide: the one the session was made for, one of My words "to learn" if there is one, else a longer word that is not a name */
 function clozePick(s) {
-  const ws = pwords(s.norwegian), learn = ws.filter(x => W.marks.get(wnorm(x.w)) === 'learning');
+  const ws = pwords(s.norwegian), asked = SES.word ? ws.filter(x => pwHit(x.w)) : [], learn = asked.length ? asked : ws.filter(x => W.marks.get(wnorm(x.w)) === 'learning');
   const plain = ws.filter((x, j) => x.w.length >= 3 && !(j > 0 && /^\p{Lu}/u.test(x.w)));
   const pool = learn.length ? learn : plain.length ? plain : ws;
   const top = pool.slice().sort((a, b) => b.w.length - a.w.length).slice(0, Math.max(1, Math.ceil(pool.length / 2)));
@@ -59,10 +59,10 @@ function renderCard() {
   }[mode];
   const wantInput = P.typeAnswer && !['read', 'cloze', 'order', 'shadow'].includes(mode), SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   $('#view').innerHTML = `<div class="card pcard"><div class="pbar"><span class="chip">${MODES[mode].name}</span><div class="bar"><i style="width:${SES.i / total * 100}%"></i></div><b>${SES.i + 1} / ${total}</b><button class="icon-btn" data-act="quit" title="End session" aria-label="End session">${ic('x')}</button></div>
-    <div class="pbody">${prompt}<div id="zone" style="display:${mode === 'shadow' ? 'none' : 'grid'};gap:14px;justify-items:center;width:100%">
+    <div class="pbody ${mode === 'shadow' ? 'tight' : ''}">${prompt}<div id="zone" style="display:${mode === 'shadow' ? 'none' : 'grid'};gap:14px;justify-items:center;width:100%">
       ${wantInput ? `<div class="ansrow"><input class="input lg" id="ans" dir="auto" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${mode === 'listen' ? `Type the meaning${LX.s ? ` in ${sName()}` : ''} (optional)` : `Type the ${tName()} sentence`}">${SR ? `<button class="icon-btn" data-act="mic" title="Speak your answer" aria-label="Speak your answer">${ic('mic')}</button>` : ''}</div>` : ''}
       <div id="hint"></div>
-      <div class="acts">${mode !== 'read' ? `<button class="btn ghost" data-act="hint">${ic('bulb', 16)} Hint</button>` : ''}<button class="btn ghost" data-act="skip">${ic('skip', 16)} Skip</button><button class="btn primary lg" data-act="reveal">Show answer <kbd>Space</kbd></button></div></div></div>
+      <div class="acts">${mode !== 'read' ? `<button class="btn ghost" data-act="hint">${ic('bulb', 16)} Hint</button>` : ''}<button class="btn ghost" data-act="skip">${ic('skip', 16)} Skip</button><button class="btn primary lg" data-act="reveal">Show answer <kbd>${wantInput || mode === 'cloze' ? 'Enter' : 'Space'}</kbd></button></div></div></div>
     <div class="pfoot"><span class="row" style="gap:6px">${lvPill(s.level)}${s.tags.map(t => `<span class="chip">${esc(t)}</span>`).join('')}</span>
       <span class="row" style="gap:6px">${done ? `${ok} of ${done} right` : 'No answers yet'}<button class="icon-btn sm ${s.starred ? 'on' : ''}" data-act="star-cur" title="Star this sentence">${ic('star', 16)}</button></span></div></div>`;
   if (P.autoplay && (mode === 'listen' || mode === 'dictation' || mode === 'read')) AU.play(s.norwegian, LX.t, $('#bigplay'));
@@ -117,7 +117,7 @@ function renderSummary() {
     <div class="bigpct" style="color:${pct(ok, r.length) >= 70 ? 'var(--birch)' : 'var(--amber)'}">${pct(ok, r.length)}%</div>
     <p class="muted">${ok} of ${r.length} answers right in about ${mins} min</p>
     <div class="row" style="justify-content:center"><button class="btn primary" data-act="newsession">${ic('rotate', 16)} New session</button>${missed.length ? `<button class="btn" data-act="redomissed">Practise ${missed.length} missed again</button>` : ''}<button class="btn ghost" data-act="godash">Dashboard</button></div></div>
-    ${missed.length ? `<div class="card"><h3>Still to learn</h3><div class="feed">${missed.map(s => `<div class="it"><button class="icon-btn sm" data-play="${esc(s.norwegian)}" data-lang="${LX.t}">${ic('volume', 16)}</button><div style="flex:1"><b ${tAttr()}>${nwords(s.norwegian)}</b><div class="muted" ${sAttr()}>${esc(trOf(s))}</div></div></div>`).join('')}</div></div>` : '<div class="card empty"><h3>Perfect round</h3><p class="muted">Every sentence was right.</p></div>'}</div>`;
+    ${missed.length ? `<div class="card"><h3>Still to learn</h3><div class="feed">${missed.map(s => `<div class="it"><button class="icon-btn sm" data-play="${esc(s.norwegian)}" data-lang="${LX.t}" title="Play" aria-label="Play">${ic('volume', 16)}</button><div style="flex:1"><b ${tAttr()}>${nwords(s.norwegian)}</b><div class="muted" ${sAttr()}>${esc(trOf(s))}</div></div></div>`).join('')}</div></div>` : '<div class="card empty"><h3>Perfect round</h3><p class="muted">Every sentence was right.</p></div>'}</div>`;
   markWords($('#view'));
 }
 
@@ -135,7 +135,7 @@ Object.assign(ACT, {
   grade: b => grade(b.dataset.v === '1'),
   quit: async () => { shStop(); if (SES.results.length && !await confirmBox('End session', 'Your answers so far are already saved.', 'End session')) return; if (SES.results.length) { SES.done = true; renderSummary(); } else { SES = null; renderSetup(); } },
   newsession: () => { SES = null; renderSetup(); },
-  redomissed: () => { const last = new Map(); SES.results.forEach(x => last.set(x.s.id, x)); const rows = [...last.values()].filter(x => !x.ok).map(x => x.s); beginSession(rows, SES.modes); },
+  redomissed: () => { const last = new Map(); SES.results.forEach(x => last.set(x.s.id, x)); const rows = [...last.values()].filter(x => !x.ok).map(x => x.s); beginSession(rows, SES.modes, SES.word); },
   'star-cur': async b => { const s = cur(); s.starred = s.starred ? 0 : 1; await api('sentences/' + s.id, {method: 'PUT', body: {starred: !!s.starred}}); b.classList.toggle('on', !!s.starred); },
   mic: b => { const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return; const rec = new SR(); rec.lang = LX.info(SES.cmode === 'listen' && LX.s ? LX.s : LX.t).locale; rec.interimResults = true;
     b.classList.add('playing'); rec.onresult = e => { const a = $('#ans'); if (a) a.value = [...e.results].map(r => r[0].transcript).join(' '); }; rec.onend = rec.onerror = () => b.classList.remove('playing'); rec.start(); }

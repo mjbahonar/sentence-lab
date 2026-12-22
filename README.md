@@ -97,9 +97,13 @@ Shadowing means saying a sentence right after (or together with) a native speake
 1. Press the **microphone** (or `Space`). The browser asks once for permission.
 2. **After the speaker:** the sentence is played, then it is your turn; the recording stops by itself when you are silent. **Together:** you speak while the sentence plays. Use headphones, so that only your voice is recorded.
 3. Your recording is played at once. **Hear both** plays the speaker and then you. The two waves have the same time scale, so you see where you were slower or paused.
-4. Record again as often as you like, change the speed, or hide the text. Then mark *Got it* or *Not yet* yourself: the app does not judge your pronunciation.
+4. The line over each wave is the **melody**: how high or low the voice is. In your row the dotted line is the speaker, stretched to your length, so a high and a low voice can be compared. Under the record button you read how fast you were compared with the speaker, and whether you paused more often.
+5. A hard sentence? Practise **one part**: *First half*, *Second half*, or drag over the speaker's wave. **Loop** (`L`) repeats the speaker until you stop it. **Rounds** records 3, 5 or 10 times in a row, hands-free.
+6. Record again as often as you like, change the speed, or hide the text. Then mark *Got it* or *Not yet* yourself: the app does not judge your pronunciation.
 
-Your recordings stay in the memory of the browser tab. They are never saved or sent anywhere, and are gone at the next sentence. Keys: `Space` record or stop, `R` speaker, `M` your voice, `B` both.
+All of this is calculated in your browser and works without internet, once the audio of the sentence is saved. Your recordings stay in the memory of the browser tab. They are never saved or sent anywhere, and are gone at the next sentence. Keys: `Space` record or stop, `R` speaker, `M` your voice, `B` both, `L` loop.
+
+**Only sentences with a word.** Write a word or phrase in *Contains the word* (several with commas between them) and choose where to look: in the sentence, in the translation, or both. It finds whole words; tick *Longer words too* to find *cats* with *cat*. The page shows the first sentences it found. In *Fill the gap* this word is the one that is hidden.
 
 **Choosing sentences.** Filter by level range and by topic (any or all of the selected tags), then pick the order:
 

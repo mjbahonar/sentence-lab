@@ -2,11 +2,11 @@
 /* Dashboard view: progress, charts, audio generation.
    Needs: shell.js */
 function barChart(daily) {
-  const W = 720, H = 200, pad = 18, bw = 14, gap = (W - pad * 2 - bw * daily.length) / (daily.length - 1), max = Math.max(5, ...daily.map(d => d.correct + d.wrong)), base = H - 26, sc = (H - 44) / max;
+  const W = matchMedia('(max-width:640px)').matches ? 340 : 470, H = 180, pad = 14, bw = W < 400 ? 6 : 9, gap = (W - pad * 2 - bw * daily.length) / (daily.length - 1), max = Math.max(5, ...daily.map(d => d.correct + d.wrong)), base = H - 26, sc = (H - 44) / max;
   const bars = daily.map((d, i) => { const x = pad + i * (bw + gap), hc = d.correct * sc, hw = d.wrong * sc;
     return `<rect x="${x}" y="${base - hc}" width="${bw}" height="${hc}" rx="3" fill="var(--ch-ok)"/><rect x="${x}" y="${base - hc - hw - (hc && hw ? 1 : 0)}" width="${bw}" height="${hw}" rx="3" fill="var(--ch-bad)"/>
     <rect x="${x - 3}" y="10" width="${bw + 6}" height="${H - 36}" fill="transparent"><title>${d.date}: ${d.correct} right, ${d.wrong} wrong</title></rect>
-    ${i % 5 === 0 || i === daily.length - 1 ? `<text x="${x + bw / 2}" y="${H - 8}" font-size="11" text-anchor="middle" fill="var(--muted)">${d.date.slice(5).replace('-', '/')}</text>` : ''}`; }).join('');
+    ${i % 5 === 0 || i === daily.length - 1 ? `<text x="${x + bw / 2}" y="${H - 8}" font-size="13" text-anchor="middle" fill="var(--muted)">${d.date.slice(5).replace('-', '/')}</text>` : ''}`; }).join('');
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Answers per day, last 30 days"><line x1="${pad}" x2="${W - pad}" y1="${base + 1}" y2="${base + 1}" stroke="var(--line)"/>${bars}</svg>`;
 }
 function donut(parts) {
@@ -41,7 +41,7 @@ async function vDashboard() {
       ${d.by_mode.length ? `<p class="muted" style="margin-top:10px">${d.by_mode.filter(m => modeNames[m.mode]).map(m => `${modeNames[m.mode]}: ${pct(m.ok, m.n)}% of ${m.n}`).join(' · ')}</p>` : ''}</div></section>`;
   const level = `<table class="tbl"><tbody>${lvRows}</tbody></table>`;
   const topic = `<div class="card"><h3>By topic</h3>${tagRows ? `<table class="tbl"><tbody>${tagRows}</tbody></table>` : '<p class="muted">Add tags to your sentences to see topics here.</p>'}</div>`;
-  const hardest = `<div class="card"><h3>Hardest sentences</h3>${d.hardest.length ? `<div class="feed">${d.hardest.map(r => `<div class="it"><button class="icon-btn sm" data-play="${esc(r.norwegian)}" data-lang="${LX.t}">${ic('volume', 16)}</button><div style="flex:1"><b ${tAttr()}>${esc(r.norwegian)}</b><div class="muted" ${sAttr()}>${esc(trOf(r))}</div></div><span class="pill due">${r.accuracy}%</span></div>`).join('')}</div>` : '<p class="muted">Nothing difficult yet. Sentences you often miss will appear here.</p>'}</div>`;
+  const hardest = `<div class="card"><h3>Hardest sentences</h3>${d.hardest.length ? `<div class="feed">${d.hardest.map(r => `<div class="it"><button class="icon-btn sm" data-play="${esc(r.norwegian)}" data-lang="${LX.t}" title="Play" aria-label="Play">${ic('volume', 16)}</button><div style="flex:1"><b ${tAttr()}>${esc(r.norwegian)}</b><div class="muted" ${sAttr()}>${esc(trOf(r))}</div></div><span class="pill due">${r.accuracy}%</span></div>`).join('')}</div>` : '<p class="muted">Nothing difficult yet. Sentences you often miss will appear here.</p>'}</div>`;
   const recent = `${d.recent.length ? `<div class="feed">${d.recent.map(r => `<div class="it"><span class="dot ${r.correct ? 'y' : 'n'}">${ic(r.correct ? 'check' : 'x', 13)}</span><span style="flex:1" ${tAttr()}>${esc(r.norwegian)}</span><span class="muted">${ago(r.ts)}</span></div>`).join('')}</div>` : '<p class="muted">Your answers will show up here.</p>'}`;
   const audio = `<p class="sub">Sentences are turned into speech with a free text-to-speech service the first time you play them and then saved in the database. Make them in advance to practise smoothly.</p>
     <div class="row spread"><div>${LX.codes.map((l, i) => `<b>${d.audio[l]}</b>${i ? '' : ` of ${d.total}`} ${LX.name(l)}`).join(' · ')} ready</div>

@@ -3,7 +3,7 @@ import time
 
 from .config import MASTERED_BOX
 from .errors import ApiError
-from .textutil import csv_list
+from .textutil import csv_list, word_list
 
 
 _SAVED = "(SELECT name FROM audio)"
@@ -20,6 +20,15 @@ def build_where(p):
         w.append("(norwegian LIKE ? ESCAPE '!' OR english LIKE ? ESCAPE '!' OR tags LIKE ? ESCAPE '!')")
         like = q.replace("!", "!!").replace("%", "!%").replace("_", "!_")   # typed % and _ are plain text
         a += ["%" + like + "%"] * 3
+    words = str(p.get("words") or "").strip()
+    if words:                               # whole words, in the sentence, its translation or either
+        if not word_list(words):
+            w.append("0")
+        else:
+            start = 1 if p.get("word_start") in (True, 1, "1", "true") else 0
+            roles = {"t": [0], "s": [1]}.get(p.get("word_in"), [0, 1])
+            w.append("(" + " OR ".join("nt_word(%s,%d,?,?)" % (("norwegian", "english")[r], r) for r in roles) + ")")
+            a += [words, start] * len(roles)
     try:
         if p.get("lmin") not in (None, ""):
             w.append("level>=?"); a.append(int(p["lmin"]))

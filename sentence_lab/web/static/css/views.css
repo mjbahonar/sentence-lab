@@ -65,7 +65,7 @@
 .bigplay.playing::before,.bigplay.playing::after{content:"";position:absolute;inset:0;border-radius:50%;border:3px solid var(--glacier);animation:ring 1.2s ease-out infinite}
 .bigplay.playing::after{animation-delay:.6s}
 @keyframes ring{from{transform:scale(1);opacity:.9}to{transform:scale(1.7);opacity:0}}
-.ansrow{display:flex;gap:8px;width:min(560px,100%)}
+.ansrow{display:flex;align-items:center;gap:8px;width:min(560px,100%)}
 .acts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;padding:2px 8px}
 .hintline{color:var(--amber);font:700 20px var(--display);letter-spacing:.06em;padding:2px 10px}
 .answer{width:100%;text-align:left;display:grid;gap:10px;padding:18px;border-radius:14px;background:var(--mist);border:1px solid var(--line)}
@@ -285,6 +285,10 @@ textarea[dir=auto],input[dir=auto]{unicode-bidi:plaintext;text-align:start}
 .shrow.me canvas{color:var(--birch)}
 .shdur{font-size:13px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
 .shrow .icon-btn:disabled{opacity:.35;cursor:default}
+.shrow.spk canvas{cursor:crosshair;touch-action:pan-y}
+.shtools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center}
+.shtools .btn.on{background:var(--tint);color:var(--fjord)}
+.shtools .seg button{padding:5px 11px;font-size:13.5px}
 .shctl{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px;width:min(100%,620px)}
 .shctl .shrec{grid-column:2}
 .shctl .btn{justify-self:start}
@@ -292,8 +296,8 @@ textarea[dir=auto],input[dir=auto]{unicode-bidi:plaintext;text-align:start}
 .shrec:hover{filter:brightness(.97)}
 .shrec.on{background:var(--rorbu);color:var(--paper)}
 .shrec.wait{background:var(--fill);color:var(--muted)}
-.shmsg{font-size:14px;min-height:22px;max-width:52ch}
-@media (max-width:640px){.shrow{grid-template-columns:auto 52px minmax(0,1fr) 38px;gap:8px}.shctl{gap:10px}.shctl kbd{display:none}.langchip{display:none}}
+.shmsg{font-size:14px;min-height:22px;max-width:70ch}
+@media (max-width:640px){.shrow{grid-template-columns:auto 52px minmax(0,1fr) 38px;gap:8px}.shctl{gap:10px}.shctl kbd{display:none}.shadow{gap:11px}.shrec{width:64px;height:64px}.shset{gap:6px 10px}.shtools .seg button{padding:5px 8px;font-size:13px}.shtools .btn{padding-left:7px;padding-right:7px}.langchip{display:none}}
 
 /* MP3 drill */
 .drill{display:grid;gap:16px}

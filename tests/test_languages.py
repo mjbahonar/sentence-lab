@@ -76,6 +76,33 @@ class LanguageTest(AppCase):
         self.assertEqual(cols(["I love English."], ("en", "")), (0, -1, False))
         self.assertEqual(cols(["Hola.", "Hello."], ("es", "en")), (0, 1, False))
 
+    def test_sentences_with_a_word(self):
+        self.call("dbs", "POST", {"name": "Word", "target": "en", "translation": "fa"})
+        for no, en in (("I want coffee.", "قهوه می‌خواهم."), ("My cat sleeps.", "گربه‌ی من خواب است."), ("Two CATS!", "دو گربه‌"),
+                       ("Education is good.", "آموزش خوب است."), ("A cup of tea, please.", "لطفا یک چای.")):
+            self.assertEqual(self.call("sentences", "POST", {"norwegian": no, "english": en}, db="Word")[0], 200)
+
+        def found(words, **cfg):
+            code, r = self.call("practice/queue", "POST", {"words": words, "count": 0, **cfg}, db="Word")
+            self.assertEqual(code, 200)
+            return sorted(x["norwegian"][:6] for x in r["rows"])
+        self.assertEqual(found("cat"), ["My cat"])                                  # a whole word: not education, not cats
+        self.assertEqual(found("cat", word_start=True), ["My cat", "Two CA"])
+        self.assertEqual(found("گربه"), ["My cat", "Two CA"])                       # in the translation
+        self.assertEqual(found("گربه", word_in="t"), [])
+        self.assertEqual(found("cat", word_in="s"), [])
+        self.assertEqual(found("Coffee, cup of tea"), ["A cup ", "I want"])         # several words, a phrase
+        self.assertEqual(found("tea cup"), [])
+        self.assertEqual(found("خواب است، قهوه"), ["I want", "My cat"])             # Persian comma
+        self.assertEqual(found(" , "), [])
+        self.assertEqual(len(found("")), 5)
+        _, r = self.call("practice/queue", "POST", {"words": "cat", "preview": True}, db="Word")
+        self.assertEqual((r["total"], r["sample"][0]["norwegian"]), (1, "My cat sleeps."))
+        self.call("dbs", "POST", {"name": "Zh", "target": "zh-CN", "translation": ""})     # no spaces between words, no translation
+        self.call("sentences", "POST", {"norwegian": "我喜欢咖啡。", "english": "coffee"}, db="Zh")
+        for words, n in (("咖啡", 1), ("茶", 0), ("coffee", 0)):
+            self.assertEqual(self.call("practice/queue", "POST", {"words": words, "preview": True}, db="Zh")[1]["total"], n)
+
     def test_voices(self):
         self.assertEqual(languages.voice_for("es", "finn,es-MX-DaliaNeural"), "es-MX-DaliaNeural")
         self.assertEqual(languages.voice_for("no", "finn,es-MX-DaliaNeural"), "finn")

@@ -7,7 +7,9 @@ def queue(req):
     cfg = req.json()
     with req.session() as con:
         total, rows = practice.build_queue(con, cfg)
-    return {"total": total} if cfg.get("preview") else {"total": total, "rows": rows}
+    if cfg.get("preview"):
+        return {"total": total, "sample": [{"norwegian": r["norwegian"], "english": r["english"]} for r in rows[:5]] if cfg.get("words") else []}
+    return {"total": total, "rows": rows}
 
 
 @route("POST", r"/api/attempt")
