@@ -70,7 +70,7 @@ The first row can contain column names. These are recognised automatically:
 
 You can change the column matching on the preview screen, choose another sheet, say what happens with duplicates (skip, update, add again), add an extra tag to everything you import (for example `week-1`) and set a level for rows that have none. CSV and TSV files work too. Without column names the first column is the sentence and the second the translation; a plain list with one sentence per line is fine for a database without translations.
 
-**From Subtitle Studio (real audio).** Subtitle Studio (the `sub-audio` app) can export the sentences of a video as a `.lab.zip` (older versions: `.norsk.zip`, which works too): the sentences, their translation, your tags and level, and the real audio clip of each sentence. Import that `.zip` here like any other file. The clips are kept inside the database and are played instead of the computer voice everywhere (practice, Anki, HTML). Clearing the voice cache does not remove them.
+**From Sub Studio (real audio).** [Sub Studio](https://github.com/mjbahonar/sub-studio) can export the sentences of a video as a `.lab.zip` (older versions: `.norsk.zip`, which works too): the sentences, their translation, your tags and level, and the real audio clip of each sentence. Import that `.zip` here like any other file. The clips are kept inside the database and are played instead of the computer voice everywhere (practice, Anki, HTML). Clearing the voice cache does not remove them.
 
 ## Practice
 
