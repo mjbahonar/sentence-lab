@@ -28,7 +28,7 @@ const STRATS = [
 /* Themes: [id, name, description]. They share one layout (css/layout.css) and differ in colours and fonts:
    'classic' is the tokens in base.css, another id is css/theme-<id>.css. Each has a light and a dark version (P.theme). */
 const SKINS = [['classic', 'Classic', 'Fjord blue'], ['calm', 'Calm', 'Soft sage green']];
-const DEF = {theme: 'auto', skin: 'classic', engine: 'auto', voice: 'pernille', voices: {}, rate: 1, autoplay: true, autoAnswer: true, goal: 20, requeue: true, typeAnswer: true, shTogether: false, shHide: false, shMelody: true, shRounds: 1, fa: false, dict: true,
+const DEF = {theme: 'auto', skin: 'classic', engine: 'auto', voice: 'pernille', voices: {}, rate: 1, autoplay: true, autoAnswer: true, goal: 20, requeue: true, typeAnswer: true, shTogether: false, shHide: false, shMelody: true, shRounds: 1, shNext: false, shEnds: true, shCheck: false, shModel: '', fa: false, dict: true,
   cfg: {modes: ['listen'], lmin: 1, lmax: 10, tags: [], tag_mode: 'any', strategy: 'smart', days: 7, count: 20, shuffle: true}};
 const P = Object.assign({}, DEF, LS.get('prefs', {}));
 P.cfg = Object.assign({}, DEF.cfg, P.cfg || {});

@@ -2,7 +2,7 @@
 import os
 from pathlib import Path
 
-VERSION = "2.1"
+VERSION = "2.2"
 HOST = "127.0.0.1"          # only this computer can open the app
 DEFAULT_PORT = 8765         # first port to try; the next free one is used if it is busy
 
@@ -18,6 +18,8 @@ AUDIO_DIR = DATA_DIR / "audio"              # only read once: older versions kep
 RECORDINGS_DIR = DATA_DIR / "recordings"   # real recordings imported with sentences (Sub Studio packages)
 BACKUP_DIR = DATA_DIR / "backups"
 BACKUP_KEEP = 14            # daily backups kept per database
+# Whisper models for "Check my words", one folder each. Large, optional and never in git.
+MODELS_DIR = Path(os.environ.get("SENTENCE_LAB_MODELS") or PROJECT_ROOT / "models").resolve()
 STATIC_DIR = PACKAGE_DIR / "web" / "static"
 
 # Spaced repetition (Leitner boxes): days until the next review for boxes 0..6.

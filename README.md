@@ -1,6 +1,8 @@
 # Sentence Lab
 
-**Learn any language with your own sentences.** Import a list, or write sentences yourself, then practise them by listening, translating, dictation, word order and **shadowing** (record yourself and compare with the speaker). The app schedules your reviews, shows your progress, and turns your sentences into **Anki decks** and **MP3 drills** for the road.
+![Sentence Lab: learn any language with your own sentences](docs/social-preview.png)
+
+**Sentence Lab is a free, open-source language learning app: learn any language with your own sentences.** Import a list, or write sentences yourself, then practise listening, translation, dictation, word order and pronunciation with **shadowing** (record your voice and compare it with the speaker). **Spaced repetition** (SRS) plans your reviews, and your sentences become **Anki decks with audio** and **MP3 drills** for the road.
 
 It runs on your own computer, in your browser. No account, no subscription, nothing to install except Python.
 
@@ -95,13 +97,27 @@ Tick one or more modes; with several ticked, each sentence uses one of them at r
 Shadowing means saying a sentence right after (or together with) a native speaker, copying the rhythm and melody.
 
 1. Press the **microphone** (or `Space`). The browser asks once for permission.
-2. **After the speaker:** the sentence is played, then it is your turn; the recording stops by itself when you are silent. **Together:** you speak while the sentence plays. Use headphones, so that only your voice is recorded.
-3. Your recording is played at once. **Hear both** plays the speaker and then you. The two waves have the same time scale, so you see where you were slower or paused.
+2. **After the speaker:** the sentence is played, then it is your turn. **Together:** you speak while the sentence plays; use headphones, so that only your voice is recorded. With **Auto-stop** the recording ends by itself about a second after you stop speaking.
+3. Your recording is played at once. **Hear both** plays the speaker and then you. The two waves have the same time scale and start at the same place, so you see where you were slower or paused. Click a wave to play from there.
 4. The line over each wave is the **melody**: how high or low the voice is. In your row the dotted line is the speaker, stretched to your length, so a high and a low voice can be compared. Under the record button you read how fast you were compared with the speaker, and whether you paused more often.
-5. A hard sentence? Practise **one part**: *First half*, *Second half*, or drag over the speaker's wave. **Loop** (`L`) repeats the speaker until you stop it. **Rounds** records 3, 5 or 10 times in a row, hands-free.
-6. Record again as often as you like, change the speed, or hide the text. Then mark *Got it* or *Not yet* yourself: the app does not judge your pronunciation.
+5. A hard sentence? Practise **one part**: *First half*, *Second half*, or drag over the speaker's wave. **Loop** (`L`) repeats the speaker until you stop it. **Rounds** records 3, 5 or 10 times in a row, and **Hands-free** then goes on to the next sentence by itself. Those sentences are not marked right or wrong.
+6. Record again as often as you like, change the speed, or hide the text. Then mark *Got it* or *Not yet* yourself.
 
-All of this is calculated in your browser and works without internet, once the audio of the sentence is saved. Your recordings stay in the memory of the browser tab. They are never saved or sent anywhere, and are gone at the next sentence. Keys: `Space` record or stop, `R` speaker, `M` your voice, `B` both, `L` loop.
+All of this works without internet, once the audio of the sentence is saved. Recordings are never saved to disk or sent to the internet, and are gone at the next sentence. Keys: `Space` record or stop, `R` speaker, `M` your voice, `B` both, `L` loop, `K` check my words.
+
+#### Check my words
+
+Turn on **Check my words** and [Whisper](https://github.com/SYSTRAN/faster-whisper), a free speech recognition program, writes down what it heard in your recording. Each word of the sentence is then shown as green (right), amber (nearly right) or red (wrong), with what was heard under it. `+` is an extra word. Grey is not judged, because Whisper misses that word in the speaker's voice too. It compares words, it does not grade your accent, and it can be wrong: sometimes it silently corrects a small mistake.
+
+Whisper runs on your own computer and is optional. To get it:
+
+```
+pip install faster-whisper
+python run.py --get-model small              480 MB, about 1 second per check
+python run.py --get-model large-v3-turbo     1.6 GB, 2 to 3 seconds per check, hears better
+```
+
+The times are from a laptop with a Core i7 processor. Loading the model takes 10 to 30 seconds the first time you open Shadowing. Models are kept in the `models/` folder of the app; delete a folder there to remove a model.
 
 **Only sentences with a word.** Write a word or phrase in *Contains the word* (several with commas between them) and choose where to look: in the sentence, in the translation, or both. It finds whole words; tick *Longer words too* to find *cats* with *cat*. The page shows the first sentences it found. In *Fill the gap* this word is the one that is hidden.
 
@@ -218,7 +234,7 @@ Older versions kept audio in `lab_data/audio/` and `lab_data/recordings/`. At st
 
 To keep your data somewhere else, set the environment variable `SENTENCE_LAB_DATA` to a folder before starting.
 
-Nothing leaves your computer except the text of a sentence when audio is created with Google or Edge, and microphone audio if you use the speech recognition button (handled by your browser). Shadowing recordings never leave the page.
+Nothing leaves your computer except the text of a sentence when audio is created with Google or Edge, and microphone audio if you use the speech recognition button (handled by your browser). Shadowing recordings never leave your computer: they stay in the memory of the page, and with *Check my words* they also go to the app on your own computer, which does not save them.
 
 ## Command line
 
@@ -226,6 +242,7 @@ Nothing leaves your computer except the text of a sentence when audio is created
 python run.py                 start and open the browser
 python run.py --port 9000     try port 9000 first
 python run.py --no-browser    do not open the browser
+python run.py --get-model small    download a Whisper model (Check my words) and stop
 python -m sentence_lab        same as run.py
 ```
 
@@ -260,6 +277,8 @@ sentence-lab/
     ├── backups.py              automatic and manual backups, restore
     ├── transfer.py             export / import of databases and progress, reset progress
     ├── tts.py                  speech (Google / Edge), audio cache, background job
+    ├── speech.py               Check my words: keeps the Whisper process
+    ├── whisper_worker.py       that process (optional, needs faster-whisper)
     ├── drill.py                MP3 drill: joins the clips to one file
     ├── launcher.py             free-port check, server start, browser opening
     └── web/
@@ -267,12 +286,12 @@ sentence-lab/
         ├── handler.py          HTTP server
         ├── static_files.py     serves web/static safely
         ├── routes/             thin API modules: system, databases, sentences,
-        │                       importing, practice, audio, anki, drill, words
+        │                       importing, practice, audio, anki, drill, words, speech
         └── static/
             ├── index.html
             ├── css/            base, components, views, responsive, layout, theme-calm
             └── js/             util, state, lang, audio, ui, shell, audio_job, dashboard, practice_setup,
-                                practice_session, shadow, library, drill, anki, words, import, settings, events, main
+                                practice_session, shadow_mic, shadow_words, shadow, library, drill, anki, words, import, settings, events, main
 ```
 
 Rules of the design: route modules only translate HTTP into function calls, all logic lives in the plain modules next to `config.py`, and each browser view is one JavaScript file that registers its own click and change handlers.

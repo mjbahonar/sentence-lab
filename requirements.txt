@@ -5,3 +5,5 @@
 #
 # The free neural voices of Microsoft Edge, in 76 languages. Without it the app uses Google Translate speech.
 edge-tts>=6.1
+
+# "Check my words" in Shadowing needs Whisper (see the README): pip install faster-whisper

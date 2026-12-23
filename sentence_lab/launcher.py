@@ -7,7 +7,7 @@ import time
 import urllib.request
 import webbrowser
 
-from . import database, tts
+from . import database, speech, tts
 from .config import DATA_DIR, DB_DIR, DEFAULT_PORT, HOST, ensure_dirs
 from .tts import HAS_EDGE
 from .web import routes  # noqa: F401  (registers the API routes)
@@ -56,7 +56,10 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Sentence Lab - learn any language with sentences, in your browser")
     ap.add_argument("--port", type=int, default=DEFAULT_PORT, help="first port to try (default %(default)s)")
     ap.add_argument("--no-browser", action="store_true", help="do not open the browser automatically")
+    ap.add_argument("--get-model", metavar="NAME", help="download a Whisper model for Check my words (small, large-v3-turbo) and stop")
     args = ap.parse_args(argv)
+    if args.get_model:
+        sys.exit(speech.get_model(args.get_model))
     ensure_dirs()
 
     port = find_free_port(args.port)

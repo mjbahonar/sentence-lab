@@ -111,6 +111,7 @@ async function grade(ok) {
   } catch (e) { toast(e.message, 'bad'); } finally { SES.busy = false; }
 }
 function renderSummary() {
+  micOff();
   const r = SES.results, ok = r.filter(x => x.ok).length, mins = Math.max(1, Math.round((Date.now() - SES.startedAt) / 60000));
   const last = new Map(); r.forEach(x => last.set(x.s.id, x)); const missed = [...last.values()].filter(x => !x.ok).map(x => x.s);
   $('#view').innerHTML = `<div class="summary"><div class="card" style="text-align:center;display:grid;gap:8px;justify-items:center"><h3 style="margin:0">Session finished</h3>
@@ -133,7 +134,7 @@ Object.assign(ACT, {
   'ord-del': b => { const o = SES.order, j = o.line.findIndex(x => x.id == b.dataset.id); if (j < 0 || SES.revealed) return; o.bank.push(o.line.splice(j, 1)[0]); drawOrder(); },
   skip: () => { AU.stop(); shStop(); SES.i++; if (SES.i >= SES.queue.length) { SES.done = true; renderSummary(); } else renderCard(); },
   grade: b => grade(b.dataset.v === '1'),
-  quit: async () => { shStop(); if (SES.results.length && !await confirmBox('End session', 'Your answers so far are already saved.', 'End session')) return; if (SES.results.length) { SES.done = true; renderSummary(); } else { SES = null; renderSetup(); } },
+  quit: async () => { shStop(); if (SES.results.length && !await confirmBox('End session', 'Your answers so far are already saved.', 'End session')) return; if (SES.results.length) { SES.done = true; renderSummary(); } else { SES = null; micOff(); renderSetup(); } },
   newsession: () => { SES = null; renderSetup(); },
   redomissed: () => { const last = new Map(); SES.results.forEach(x => last.set(x.s.id, x)); const rows = [...last.values()].filter(x => !x.ok).map(x => x.s); beginSession(rows, SES.modes, SES.word); },
   'star-cur': async b => { const s = cur(); s.starred = s.starred ? 0 : 1; await api('sentences/' + s.id, {method: 'PUT', body: {starred: !!s.starred}}); b.classList.toggle('on', !!s.starred); },

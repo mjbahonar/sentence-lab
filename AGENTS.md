@@ -22,7 +22,7 @@ SENTENCE_LAB_DATA=/tmp/lab-data python run.py --port 8801 --no-browser
 
 ## Hard rules
 
-* **Standard library only, Python 3.8+.** No new runtime dependencies. `edge-tts` is the single optional extra and must stay optional (`tts.HAS_EDGE`). Do not use syntax newer than 3.8 (no `match`, no `dict | dict`, no `str.removeprefix`).
+* **Standard library only, Python 3.8+.** No new runtime dependencies. `edge-tts` (`tts.HAS_EDGE`) and `faster-whisper` (only in its own process, `speech.py`) are the two optional extras and must stay optional: never import `faster_whisper` in the app. Do not use syntax newer than 3.8 (no `match`, no `dict | dict`, no `str.removeprefix`).
 * **No frontend build.** Scripts are loaded in order by `web/static/index.html` and share globals. Keep that order when adding files.
 * **Route modules stay thin.** `web/routes/*.py` only turn HTTP into function calls; all logic lives in the plain modules in `sentence_lab/`.
 * **One JavaScript file per view**, each registering its own handlers (see "Frontend").
@@ -49,6 +49,8 @@ sentence_lab/
   stats.py         dashboard numbers
   tts.py           Google / Edge speech, audio stored in the database (table audio), background audio job (AJOB)
   drill.py         MP3 drill: joins saved clips frame by frame with silent frames, writes .mp3 + .lrc, own job
+  speech.py        Check my words: finds a Python with faster-whisper, keeps one whisper_worker.py with its model loaded
+  whisper_worker.py  that process: JSON lines over stdin / stdout; imports nothing from this package
   backups.py       automatic backups (settings backup_every / backup_keep), copy_db(), restore
   transfer.py      export / import of a database file and of progress (.json), reset progress
   anki.py          Anki export: saved decks, note type + templates + card CSS, .apkg writer, HTML export, build job
@@ -60,11 +62,12 @@ sentence_lab/
   launcher.py      free-port search, server start, browser opening
   web/handler.py   ThreadingHTTPServer + request dispatch, origin checks, JSON / Raw responses
   web/router.py    @route(method, regex), Req (query, json(), session()), Raw (non-JSON responses)
-  web/routes/      system, databases, sentences, importing, practice, audio, anki, drill, words
+  web/routes/      system, databases, sentences, importing, practice, audio, anki, drill, words, speech
   web/static/      index.html, css/ (base tokens, components, views, responsive, layout, theme-calm), js/ (see below)
 tests/harness.py         temporary data folder + real server (AppCase)
 tests/test_app.py        end-to-end API tests
 tests/test_languages.py  other languages, their decks, the MP3 drill
+tests/test_speech.py     the process around Whisper, with a fake worker
 ```
 
 ## Backend conventions
@@ -120,6 +123,12 @@ tests/test_languages.py  other languages, their decks, the MP3 drill
 * Clips are 24 kHz mono MP3 (Edge 48, Google 64 kbit/s), so `mp3_frames` + `SILENT` frames are joined without encoding. `_length_frame` writes the Xing header (duration, seeking), `_id3` the title and text. Clips of another format (recordings) go through ffmpeg; without it the computer voice replaces them (`JOB["replaced"]`). Slow playback needs ffmpeg too.
 * `script(o, sec, translated)` is the order of one sentence; `plan()` estimates length and missing audio with the same function.
 
+### Check my words (`speech.py`, `whisper_worker.py`)
+
+* Models are folders in `config.MODELS_DIR` (`models/`, or `SENTENCE_LAB_MODELS`) with a `model.bin`. The folder is in `.gitignore` and must never reach git. `python run.py --get-model small` downloads one.
+* `GET /api/speech` = what is installed; `POST /api/speech/warm {model}` loads it in the background; `POST /api/speech/check {model, lang, pcm, digits}` → `{text, model}`. `pcm` is base64 of 16 kHz mono int16, made by the browser. Recordings stay in memory, never write them to disk.
+* The worker ends with the app (stdin closes) or after `IDLE` seconds. `short_window()` makes Whisper work through 10 s instead of 30 s (4 times faster; below 10 s it repeats itself, `repeats()` then tries a larger window). It uses the processor only.
+
 ## Anki export (`anki.py`)
 
 * The `.apkg` is written by hand: a zip with `collection.anki2` (SQLite, legacy schema version 11), a `media` JSON index and media files named `0`, `1`, ... It is verified to import into current Anki desktop.
@@ -150,11 +159,13 @@ tests/test_languages.py  other languages, their decks, the MP3 drill
 
 ## Frontend (`web/static/js`)
 
-Load order (from `index.html`): `util, state, lang, audio, ui, shell, audio_job, dashboard, practice_setup, practice_session, shadow, library, drill, anki, words, import, settings, events, main`.
+Load order (from `index.html`): `util, state, lang, audio, ui, shell, audio_job, dashboard, practice_setup, practice_session, shadow_mic, shadow_words, shadow, library, drill, anki, words, import, settings, events, main`.
 
 * `util.js`: `$`, `$$`, `esc` (always escape user text in templates), `LS` (saved preferences: kept by the server in `settings.json` under `ui` through `/api/ui`, because localStorage is per port and the port can change; localStorage is only a fallback; a new key must be added to `settings.UI_KEYS`), formatting helpers, the `ICONS` set and `ic(name, size)`, and the three handler registries `ACT`, `CHG`, `INP`.
 * `lang.js`: `LX.t` / `LX.s` (codes of the open database, `LX.s` may be `''`), `tName()`, `sName()`, `trOf(row)` (translation or `''`), `tAttr()` / `sAttr()` (`lang` + `dir` for an element with such text; always use them), `fill('{t} … {s}')`, `voiceParam()`, `normTxt` / `pieces` (comparing answers), `modeOn(mode)`. After changing the database call `renderShell()`.
-* `shadow.js`: Shadowing. `shRecord` -> `shTake` (MediaRecorder, level meter, stops after silence), `SH.gen` marks the card and `SH.turn` the current action, so late results are dropped; `shStop()` switches everything off and must run whenever the card or page changes. Recordings are never uploaded or saved. To test without a microphone replace `navigator.mediaDevices.getUserMedia` with a stream from a `MediaStreamAudioDestinationNode`.
+* `shadow.js`: Shadowing. `shRecord` runs the rounds, `shOnce` one listen → record → own voice; `SH.gen` marks the card and `SH.turn` the current action, so late results are dropped; `shStop()` switches everything off and must run whenever the card or page changes. Hands-free (`P.shNext`) calls `ACT.skip` and `SH.run` starts the next card; it never writes an attempt. A sound is `{buf, a, b, from, to}`: the voice goes from `a` to `b`, it is played `from`–`to`; `shPlace` puts both waves on one scale with their voices starting at the same place.
+* `shadow_mic.js`: `micOn` / `micTake` / `micOff`. Raw samples from an AudioWorklet, not MediaRecorder: a recording begins only when samples arrive, otherwise the first half second is lost. The microphone stays open `MIC_KEEP` ms after use (`micLater`) and is closed when practice ends. Browser noise suppression and automatic volume are off (they swallow the first sounds), `micLevel` sets the volume; echo cancelling only for Together. A recording ends after the silence given as `quiet` (1 s, or longer than the speaker's longest pause).
+* `shadow_words.js`: Check my words. `shDiff` lays the heard words under the wanted ones (good / close / wrong / extra). `shHeard` asks Whisper for the speaker's voice too, once per sentence and part: words it misses there become `unclear` (grey), and for a part it tells which words belong to it. `shAhead` does the slow work when the card opens. Never send the expected sentence to Whisper.
 * `practice_setup.js`: `PW` is the "Contains the word" filter (memory only, reset per database). The server does the search: `words` / `word_in` (`both`, `t`, `s`) / `word_start` in `filters.build_where`, SQL function `nt_word`, `textutil.has_word`. `norm_text` (Python) and `normTxt` (`lang.js`) must normalise in the same way.
 * `shadow.js`, comparing: `shPitch` (melody in semitones around the middle of that voice), `shPauses`, `shCompare` (speed and pauses only, never a score), `SH.part` (seconds inside the speaker's sound), `shSpeak` plays the part, `SH.round` for hands-free rounds. States: idle, ask, listen, rec, mine (own voice between rounds), loop. All of it is offline. For a test with speech start Chrome with `--use-fake-device-for-media-stream --use-file-for-fake-audio-capture=x.wav`.
 * Practice modes are `MODES` in `state.js`; the server stores the mode name as text, so a new mode needs no backend change. `practice_session.js::modeFits` says which modes suit a sentence (Fill the gap >= 2 words, Word order 3-16 words); the gap word (`SES.gap`, `clozePick` prefers My words *to learn*, marks prefetched by `prefetchMarks` in `beginSession`) and the tiles (`SES.order`) are drawn once per card, like the mode.
