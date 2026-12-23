@@ -58,7 +58,9 @@ async function api(path, {method = 'GET', body, params = {}, raw = false} = {}) 
   return j;
 }
 
+/* the number in a field, kept between its min and max (an emptied field gives the min) */
+const numOf = el => { let n = +el.value || 0; if (el.type === 'number') { n = Math.min(+el.max || Infinity, Math.max(+el.min || 0, Math.round(n))); el.value = n; } return n; };
 
 Object.assign(CHG, {
-  pref: el => { const k = el.dataset.k; P[k] = el.type === 'checkbox' ? el.checked : el.dataset.num ? +el.value : el.value; savePrefs(); }
+  pref: el => { const k = el.dataset.k; P[k] = el.type === 'checkbox' ? el.checked : el.dataset.num ? numOf(el) : el.value; savePrefs(); }
 });

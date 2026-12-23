@@ -75,6 +75,6 @@ async function langDialog(name) {
     onOpen: el => { langNote(el); $('#lt', el).addEventListener('change', () => langNote(el)); },
     actions: [{label: 'Cancel', value: null}, {label: 'Save', cls: 'primary', collect: el => langPick(el) || false}]});
   if (!r || (r.target === d.target && r.translation === d.translation)) return;
-  await api('dbs/languages', {method: 'POST', body: {name, ...r}}); SES = null; await refreshDbs(); renderShell(); toast('Languages saved', 'ok'); route();
+  await api('dbs/languages', {method: 'POST', body: {name, ...r}}); if (name === S.db) leaveDb(); await refreshDbs(); renderShell(); toast('Languages saved', 'ok'); route();
 }
 ACT.dblang = b => langDialog(b.dataset.n);

@@ -24,18 +24,28 @@ ACT.fold = b => {
 
 function modal({title, body, actions = [], wide = false, onOpen}) {
   return new Promise(resolve => {
-    const el = document.createElement('div'); el.className = 'overlay';
-    el.innerHTML = `<div class="modal ${wide ? 'wide' : ''}" role="dialog" aria-label="${esc(title)}"><div class="mh"><h3>${esc(title)}</h3><button class="icon-btn" data-m="x" aria-label="Close">${ic('x')}</button></div><div class="mb">${body}</div>${actions.length ? `<div class="mf">${actions.map((a, i) => `<button class="btn ${a.cls || ''}" data-m="${i}">${esc(a.label)}</button>`).join('')}</div>` : ''}</div>`;
-    const close = v => { el.remove(); resolve(v); };
+    const el = document.createElement('div'), before = document.activeElement; let down = null; el.className = 'overlay';
+    el.innerHTML = `<div class="modal ${wide ? 'wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="mh"><h3>${esc(title)}</h3><button class="icon-btn" data-m="x" aria-label="Close">${ic('x')}</button></div><div class="mb">${body}</div>${actions.length ? `<div class="mf">${actions.map((a, i) => `<button class="btn ${a.cls || ''}" data-m="${i}">${esc(a.label)}</button>`).join('')}</div>` : ''}</div>`;
+    const close = v => { el.remove(); document.removeEventListener('keydown', keys); if (before?.isConnected) before.focus?.({preventScroll: true}); resolve(v); };
+    /* on the document, so Escape also works after a click on plain text; Tab stays inside the window */
+    const keys = e => {
+      if (!el.isConnected) return document.removeEventListener('keydown', keys);
+      if ($('#modal-root').lastElementChild !== el) return;
+      if (e.key === 'Escape') { e.preventDefault(); return close(null); }
+      if (e.key !== 'Tab') return;
+      const f = $$('button,a[href],input,select,textarea,summary,audio', el).filter(x => !x.disabled && x.offsetParent), a = f[0], z = f[f.length - 1], at = document.activeElement;
+      if (a && (!el.contains(at) || at === (e.shiftKey ? a : z))) { e.preventDefault(); (e.shiftKey ? z : a).focus(); }
+    };
+    document.addEventListener('keydown', keys);
+    el.addEventListener('pointerdown', e => { down = e.target; });
     el.addEventListener('click', e => {
-      if (e.target === el) return close(null);
+      if (e.target === el) return down === el ? close(null) : undefined;       /* not when text was selected and the mouse let go outside */
       const b = e.target.closest('[data-m]'); if (!b) return; if (b.dataset.m === 'x') return close(null);
       const a = actions[+b.dataset.m]; if (a.collect) { const d = a.collect(el); if (d === false) return; return close(d); }
       close('value' in a ? a.value : true);
     });
     el.addEventListener('keydown', e => {
-      if (e.key === 'Escape') close(null);
-      if (e.key === 'Enter' && e.target.tagName === 'INPUT') { const p = $('.mf .btn.primary', el); p && p.click(); }
+      if (e.key === 'Enter' && !e.isComposing && e.target.tagName === 'INPUT') { const p = $('.mf .btn.primary', el); p && p.click(); }
     });
     $('#modal-root').appendChild(el); ($('input,textarea,select', el) || $('[data-m=x]', el))?.focus(); onOpen?.(el);
   });

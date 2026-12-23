@@ -16,10 +16,11 @@ import urllib.parse
 import urllib.request
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 from harness import _TMP, CSV, AppCase
 
-from sentence_lab import config, dictionary, launcher
+from sentence_lab import config, dictionary, importer, launcher
 
 
 def make_xlsx(rows):
@@ -220,6 +221,22 @@ class AppTest(AppCase):
         # "Jeger." is a different sentence from "Jeg er." and must not be skipped as a duplicate
         self.assertEqual(self.call("sentences", "POST", {"norwegian": "Jeger glad."}, db="Edge")[0], 200)
         self.assertEqual(self.call("sentences", "POST", {"norwegian": "jeg er glad"}, db="Edge")[0], 409)
+
+    def test_search_ignores_case_of_every_letter(self):
+        self.new_db("Case", "Norwegian,English\nÅpne døren.,Open the door.\nJeg er glad.,I am happy.\n".encode("utf-8"))
+        for q in ("åpne", "ÅPNE DØ", "open"):
+            self.assertEqual(self.call("sentences", db="Case", q=q)[1]["total"], 1, q)
+
+    def test_text_files_from_excel_and_notepad(self):
+        def rows(name, data):
+            return importer.parse_table(name, data)[2]
+        text = "Norsk;Engelsk\r\nJeg spiser brød;I eat bread\r\n"
+        want = [["Norsk", "Engelsk"], ["Jeg spiser brød", "I eat bread"]]
+        with mock.patch("locale.getpreferredencoding", return_value="cp1252"):
+            for data in (text.encode("cp1252"), text.encode("utf-8"), text.encode("utf-8-sig"), text.replace(";", "\t").encode("utf-16")):
+                self.assertEqual(rows("a.csv", data), want)
+        self.assertEqual(rows("a.txt", b"Hi, you.\nGood day, Per, and Kari.\n"), [["Hi, you."], ["Good day, Per, and Kari."]])
+        self.assertEqual(rows("a.txt", b"Hi you.,Hei\nBye.,Ha det\n"), [["Hi you.", "Hei"], ["Bye.", "Ha det"]])
 
     def test_update_duplicates_keeps_level_without_level_column(self):
         self.new_db("Lv", "Norwegian,English,Level\nHei.,Hi.,7\n".encode())

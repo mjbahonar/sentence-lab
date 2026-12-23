@@ -17,9 +17,8 @@ def build_where(p):
     w, a = [], []
     q = (p.get("q") or "").strip()
     if q:
-        w.append("(norwegian LIKE ? ESCAPE '!' OR english LIKE ? ESCAPE '!' OR tags LIKE ? ESCAPE '!')")
-        like = q.replace("!", "!!").replace("%", "!%").replace("_", "!_")   # typed % and _ are plain text
-        a += ["%" + like + "%"] * 3
+        w.append("nt_has(?,norwegian,english,tags)")
+        a.append(q)
     words = str(p.get("words") or "").strip()
     if words:                               # whole words, in the sentence, its translation or either
         if not word_list(words):

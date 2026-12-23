@@ -13,7 +13,7 @@ const pwMark = (text, on) => { if (!on) return esc(text); let out = '', at = 0; 
 const serverCfg = (x = {}) => { const c = P.cfg; return {lmin: c.lmin, lmax: c.lmax, tags: c.tags, tag_mode: c.tag_mode, strategy: c.strategy, days: c.days, count: c.count, shuffle: c.shuffle, ...pwCfg(), ...x}; };
 async function vPractice() { if (SES && SES.done) return renderSummary(); if (SES) return renderCard(); return renderSetup(); }
 async function renderSetup() {
-  S.tags = (await api('tags')).tags;
+  const here = onPage('practice'), t = await api('tags'); if (!here() || SES) return; S.tags = t.tags;
   const c = P.cfg, needDays = ['wrong_since', 'correct_since', 'stale'].includes(c.strategy);
   const lvOpts = v => [...Array(10)].map((_, i) => `<option value="${i + 1}" ${+v === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('');
   const strat = STRATS.find(s => s[0] === c.strategy) || STRATS[0];
@@ -34,7 +34,7 @@ async function renderSetup() {
       ${needDays ? `<label class="f">Number of days<input class="input" type="number" min="1" max="365" value="${c.days}" data-chg="cfg" data-k="days" data-num="1" style="max-width:140px"></label>` : ''}</div>`;
   const opts = `
       <label class="f">Number of sentences<select data-chg="cfg" data-k="count" data-num="1" style="width:100%">${[10, 20, 30, 50, 100, 0].map(n => `<option value="${n}" ${+c.count === n ? 'selected' : ''}>${n || 'All that match'}</option>`).join('')}</select></label>
-      <label class="f">Audio speed<select data-chg="pref" data-k="rate" data-num="1" style="width:100%">${[[.6, 'Slow (0.6x)'], [.8, 'Relaxed (0.8x)'], [1, 'Normal'], [1.2, 'Fast (1.2x)']].map(r => `<option value="${r[0]}" ${+P.rate === r[0] ? 'selected' : ''}>${r[1]}</option>`).join('')}</select></label>
+      <label class="f">Audio speed<select data-chg="pref" data-k="rate" data-num="1" style="width:100%">${[[.6, 'Slow (0.6x)'], [.8, 'Relaxed (0.8x)'], [1, 'Normal'], [1.2, 'Fast (1.2x)']].concat([.6, .8, 1, 1.2].includes(+P.rate) ? [] : [[+P.rate || 1, `${P.rate}x`]]).sort((a, b) => a[0] - b[0]).map(r => `<option value="${r[0]}" ${+P.rate === r[0] ? 'selected' : ''}>${r[1]}</option>`).join('')}</select></label>
       <label class="switch"><input type="checkbox" data-chg="cfg" data-k="shuffle" ${c.shuffle ? 'checked' : ''}> Shuffle the order</label>
       <label class="switch"><input type="checkbox" data-chg="pref" data-k="autoplay" ${P.autoplay ? 'checked' : ''}> Play audio automatically</label>
       <label class="switch"><input type="checkbox" data-chg="pref" data-k="autoAnswer" ${P.autoAnswer ? 'checked' : ''}> Play the answer when revealed</label>
@@ -85,7 +85,7 @@ Object.assign(ACT, {
 INP.pword = el => { pwOn(); PW.words = el.value; $('#pwopt').hidden = !pwOn(); updateCount(); };
 Object.assign(CHG, {
   'pw-start': el => { PW.word_start = el.checked; updateCount(); },
-  cfg: el => { const k = el.dataset.k; P.cfg[k] = el.type === 'checkbox' ? el.checked : el.dataset.num ? +el.value : el.value;
+  cfg: el => { const k = el.dataset.k; P.cfg[k] = el.type === 'checkbox' ? el.checked : el.dataset.num ? numOf(el) : el.value;
     if (P.cfg.lmin > P.cfg.lmax) { if (k === 'lmin') P.cfg.lmax = P.cfg.lmin; else P.cfg.lmin = P.cfg.lmax; }
     savePrefs(); k === 'strategy' || k === 'lmin' || k === 'lmax' ? renderSetup() : updateCount(); }
 });

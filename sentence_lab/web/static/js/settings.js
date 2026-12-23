@@ -2,9 +2,11 @@
 /* Settings view: appearance, voice, databases, backups, moving data and progress.
    Needs: shell.js */
 async function vSettings() {
+  const here = onPage('settings'); if (!here()) return;
   await refreshDbs();
   let bk = {settings: {every: 'week', keep: 5}, backups: []};
   if (S.db) try { bk = await api('backups'); } catch { /* shown without the list */ }
+  if (!here()) return;
   const kb = n => n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
   const when = ts => new Date(ts * 1000).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'});
   const kind = {auto: 'Backup', 'before-restore': 'Before a restore', 'before-reset': 'Before a reset'};
@@ -41,7 +43,7 @@ async function vSettings() {
      <div class="row" style="margin:10px 0 18px"><button class="btn" data-act="progexport">${ic('download', 16)} Export progress</button><label class="btn">${ic('upload', 16)} Import progress<input type="file" accept=".json" data-chg="progimport" hidden></label></div>
      <h3>Start again</h3><p class="muted">Forget all practice of this database: every sentence becomes new. Sentences, audio and Anki decks stay. A backup is made first, so you can undo it with Restore.</p>
      <div class="row" style="margin-top:10px"><button class="btn danger" data-act="progreset">Reset progress…</button></div></div></div>` : ''}
-   <div class="card" style="margin-top:16px"><h3 class="kbd-tip">Keyboard shortcuts in practice</h3><div class="kbd-tip"><div class="row" style="gap:18px 28px"><span><kbd>Space</kbd> show answer</span><span><kbd>1</kbd> or <kbd>→</kbd> got it</span><span><kbd>2</kbd> or <kbd>←</kbd> not yet</span><span><kbd>R</kbd> replay the sentence</span><span><kbd>E</kbd> play the translation</span><span><kbd>S</kbd> star</span><span><kbd>H</kbd> hint</span></div><p class="muted" style="margin:10px 0 0">In Shadowing: <kbd>Space</kbd> record or stop, <kbd>R</kbd> speaker, <kbd>M</kbd> your voice, <kbd>B</kbd> both, <kbd>L</kbd> loop.</p></div>
+   <div class="card" style="margin-top:16px"><h3 class="kbd-tip">Keyboard shortcuts in practice</h3><div class="kbd-tip"><div class="row" style="gap:18px 28px"><span><kbd>Space</kbd> show answer</span><span><kbd>1</kbd> or <kbd>→</kbd> got it</span><span><kbd>2</kbd> or <kbd>←</kbd> not yet</span><span><kbd>R</kbd> replay the sentence</span><span><kbd>E</kbd> play the translation</span><span><kbd>S</kbd> star</span><span><kbd>H</kbd> hint</span></div><p class="muted" style="margin:10px 0 0">In Shadowing: <kbd>Space</kbd> record or stop, <kbd>R</kbd> speaker, <kbd>M</kbd> your voice, <kbd>B</kbd> both, <kbd>L</kbd> loop, <kbd>K</kbd> check my words.</p></div>
      <p class="muted" style="margin-top:10px">Spaced repetition: a right answer moves a sentence up one box (reviews after 1, 3, 7, 14, 30 and 60 days). A wrong answer moves it down two boxes and brings it back in 10 minutes.</p></div>`;
   putView(cols(fold('s-look', 'Appearance', look) + (langs ? fold('s-lang', 'Languages', langs) : '') + fold('s-voice', 'Voices', voice) + fold('s-goal', 'Daily goal', goal) + (LX.t === 'no' ? fold('s-dict', 'Dictionary', dict) : ''), rest));
 }
@@ -56,9 +58,9 @@ Object.assign(ACT, {
   },
   skin: b => { P.skin = b.dataset.v; savePrefs(); applyTheme(); vSettings(); },
   theme: b => { P.theme = b.dataset.v; savePrefs(); applyTheme(); vSettings(); },
-  dbuse: async b => { S.db = b.dataset.n; LS.set('db', S.db); renderShell(); SES = null; route(); },
+  dbuse: async b => { S.db = b.dataset.n; LS.set('db', S.db); leaveDb(); renderShell(); route(); },
   dbrename: async b => { const n = await askText('Rename database', 'New name', b.dataset.n); if (!n) return; const r = await api('dbs/rename', {method: 'POST', body: {name: b.dataset.n, new: n}}); if (S.db === b.dataset.n) { S.db = r.name; LS.set('db', S.db); } await refreshDbs(); renderShell(); route(); },
-  dbdel: async b => { if (!await confirmBox('Delete database', `“${esc(b.dataset.n)}” and all its progress will be deleted. Download a backup first if you are unsure.`, 'Delete database', true)) return; await api('dbs/delete', {method: 'POST', body: {name: b.dataset.n}}); await refreshDbs(); SES = null; renderShell(); route(); },
+  dbdel: async b => { if (!await confirmBox('Delete database', `“${esc(b.dataset.n)}” and all its progress will be deleted. Download a backup first if you are unsure.`, 'Delete database', true)) return; await api('dbs/delete', {method: 'POST', body: {name: b.dataset.n}}); if (S.db === b.dataset.n) leaveDb(); await refreshDbs(); renderShell(); route(); },
   clearaudio: async () => { if (await confirmBox('Delete saved audio', `The voice audio of “${esc(S.db)}” is deleted and created again the next time you play a sentence. Real recordings you imported stay.`, 'Delete', true)) { const r = await api('audio/clear', {method: 'POST'}); toast(`${r.removed} audio clips deleted`); vSettings(); } },
   dbexport: async b => {
     const r = await modal({title: `Export “${b.dataset.n}”`, body: `<p class="muted">One .db file you can open on another computer with <b>Import database</b>.</p>
@@ -73,7 +75,7 @@ Object.assign(ACT, {
   bknow: async () => { await api('backups/now', {method: 'POST'}); toast('Backup made', 'ok'); vSettings(); },
   bkrestore: async b => {
     if (!await confirmBox('Restore backup', `“${esc(S.db)}” goes back to this backup. Practice since then is lost, but a copy of the current state is made first (“Before a restore”), so you can come back to it. Voice audio is kept.`, 'Restore', true)) return;
-    await api('backups/restore', {method: 'POST', body: {file: b.dataset.f}}); SES = null; W.marks.clear(); toast('Backup restored', 'ok'); vSettings();
+    await api('backups/restore', {method: 'POST', body: {file: b.dataset.f}}); leaveDb(); W.marks.clear(); toast('Backup restored', 'ok'); vSettings();
   },
   progexport: () => { location.href = '/api/export/progress?' + new URLSearchParams({db: S.db}); },
   progreset: async () => {
@@ -95,7 +97,7 @@ Object.assign(CHG, {
     try {
       const r = await fetch('/api/import/db?' + new URLSearchParams({filename: f.name}), {method: 'POST', body: f}), j = await r.json();
       if (!r.ok) throw new Error(j.error);
-      S.db = j.name; LS.set('db', S.db); SES = null; await refreshDbs(); renderShell(); toast(`Imported as “${j.name}”`, 'ok'); route();
+      S.db = j.name; LS.set('db', S.db); leaveDb(); await refreshDbs(); renderShell(); toast(`Imported as “${j.name}”`, 'ok'); route();
     } catch (e) { toast(e.message, 'bad'); }
   },
   progimport: async el => {

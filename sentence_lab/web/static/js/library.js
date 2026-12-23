@@ -44,7 +44,8 @@ async function deckForget(target, n) {
   toast(r.changed ? `Removed from the list: ${r.changed}` : 'None of them was in that deck.', r.changed ? 'ok' : ''); return true;
 }
 async function vLibrary() {
-  const [t, dk] = await Promise.all([api('tags'), api('anki/decks')]); S.tags = t.tags; L.decks = dk.decks;
+  const here = onPage('library'); if (!here()) return;
+  const [t, dk] = await Promise.all([api('tags'), api('anki/decks')]); if (!here()) return; S.tags = t.tags; L.decks = dk.decks;
   const [deck] = L.deck.split(':'); if (deck && deck !== 'any' && !L.decks.some(d => d.id === deck)) L.deck = '';
   const lv = v => `<option value="">${v}</option>` + [...Array(10)].map((_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('');
   const stat = `<div class="statusbar" id="lstat"></div>`;
@@ -66,8 +67,8 @@ async function vLibrary() {
   await loadLib();
 }
 async function loadLib() {
-  const p = {...libFilter(), sort: L.sort, dir: L.dir, page: L.page, size: L.size, counts: 1}, run = L.run = (L.run || 0) + 1;
-  const d = await api('sentences', {params: p}); if (run !== L.run || S.view !== 'library') return;   /* a newer search is on its way */
+  const p = {...libFilter(), sort: L.sort, dir: L.dir, page: L.page, size: L.size, counts: 1}, run = L.run = (L.run || 0) + 1, here = onPage('library');
+  const d = await api('sentences', {params: p}); if (run !== L.run || !here() || !$('#libBody')) return;   /* a newer search is on its way */
   L.data = d; if (L.page > d.pages) { L.page = d.pages; return loadLib(); }
   const ex = $('#expcsv'); if (ex) ex.href = '/api/export?' + new URLSearchParams({db: S.db, format: 'csv', ...libFilter()});
   drawLib();
@@ -136,10 +137,10 @@ Object.assign(ACT, {
     if (is('q')) L.q = ''; if (is('status')) L.status = ''; if (is('tags')) L.tags = []; if (is('level')) L.lmin = L.lmax = ''; if (is('deck')) L.deck = ''; if (is('audio')) L.audio = '';
     $('#lq').value = L.q; $$('[data-chg=lib]').forEach(e => e.value = L[e.dataset.k] ?? ''); drawTopics('lib'); return libReload(); },
   audioshown: () => audioDialog({all_matching: true, filter: libFilter()}),
-  page: b => { L.page += +b.dataset.v; loadLib(); },
+  page: async b => { L.page += +b.dataset.v; await loadLib(); $('#libBody')?.scrollIntoView({block: 'nearest'}); },
   selall: () => { L.all = true; drawLib(); },
   selnone: () => { L.all = false; L.sel.clear(); drawLib(); },
-  star: async b => { const r = L.data.rows.find(x => x.id == b.dataset.id); await api('sentences/' + r.id, {method: 'PUT', body: {starred: !r.starred}}); loadLib(); },
+  star: async b => { const r = L.data.rows.find(x => x.id == b.dataset.id); await api('sentences/' + r.id, {method: 'PUT', body: {starred: !r.starred}}); return loadLib(); },
   edit: b => sentenceDialog(L.data.rows.find(x => x.id == b.dataset.id)),
   deckedit: b => deckDialog((S.view === 'anki' ? A : L).data.rows.find(x => x.id == b.dataset.id)),
   addsent: () => sentenceDialog(null),
@@ -166,7 +167,7 @@ TOPICS.lib = {st: L, changed: libReload};
 ACT.sort = b => { const k = b.dataset.sort; L.dir = L.sort === k && L.dir === 'asc' ? 'desc' : 'asc'; L.sort = k; const o = $('#lsort'); if (o) o.value = L.sort + ':' + L.dir; return loadLib(); };
 INP.libq = el => { L.q = el.value; return libReload(); };
 Object.assign(CHG, {
-  libsort: el => { [L.sort, L.dir] = el.value.split(':'); L.page = 1; loadLib(); },
+  libsort: el => { [L.sort, L.dir] = el.value.split(':'); L.page = 1; return loadLib(); },
   lib: el => { L[el.dataset.k] = el.value; return libReload(); },
   libsize: el => { L.size = +el.value; L.page = 1; return loadLib(); },
   bulkmore: el => { const a = el.value; el.value = ''; if (a) return libBulk(a); },

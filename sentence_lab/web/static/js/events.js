@@ -8,7 +8,10 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]');
   if (!b || !ACT[b.dataset.act]) return;
   e.preventDefault();
-  Promise.resolve(ACT[b.dataset.act](b, e)).catch(err => toast(err.message, 'bad'));
+  if (b.busy) return;                             /* a double click does not import, build or save twice */
+  const r = ACT[b.dataset.act](b, e); if (!(r instanceof Promise)) return;
+  b.busy = !/^(sh-|voicetest)/.test(b.dataset.act);   /* these last as long as the sound, and a second click stops or repeats them */
+  r.catch(err => toast(err.message, 'bad')).finally(() => { b.busy = false; });
 });
 document.addEventListener('change', e => {
   const el = e.target.closest('[data-chg]');
@@ -18,6 +21,6 @@ const inpTimers = {};   /* one timer per field, so typing in one field is never 
 document.addEventListener('input', e => {
   const k = e.target.dataset && e.target.dataset.inp;
   if (!k || !INP[k]) return;
-  clearTimeout(inpTimers[k]); inpTimers[k] = setTimeout(() => INP[k](e.target), 250);
+  clearTimeout(inpTimers[k]); inpTimers[k] = setTimeout(() => Promise.resolve(INP[k](e.target)).catch(err => toast(err.message, 'bad')), 250);
 });
 window.addEventListener('hashchange', route);

@@ -14,7 +14,7 @@ function donut(parts) {
   return `<svg viewBox="0 0 140 140" width="150" height="150"><circle r="${R}" cx="70" cy="70" fill="none" stroke="var(--line)" stroke-width="16"/>${parts.map(p => { const len = C * p.v / tot, s = `<circle r="${R}" cx="70" cy="70" fill="none" stroke="${p.c}" stroke-width="16" stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-off}" transform="rotate(-90 70 70)"><title>${p.l}: ${p.v}</title></circle>`; off += len; return s; }).join('')}</svg>`;
 }
 async function vDashboard() {
-  const d = await api('stats');
+  const here = onPage('dashboard'), d = await api('stats'); if (!here()) return;
   const h = new Date().getHours(), greet = LX.t === 'no' ? (h < 10 ? 'God morgen' : h < 15 ? 'God dag' : h < 18 ? 'God ettermiddag' : 'God kveld') : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
   if (!d.total) {
     $('#view').innerHTML = `<div class="card empty"><div>${logo(52)}</div><h3>${greet}! This database is empty</h3><p class="muted">Import a file with ${tName()} sentences, or write them yourself in the Library.</p><button class="btn primary lg" data-act="goimport">${ic('upload')} Import sentences</button> <button class="btn lg" data-act="golib">Open the Library</button></div>`; return;
@@ -31,7 +31,7 @@ async function vDashboard() {
     <div class="stat">${ic('database')}<b>${d.total}</b><span>sentences, ${d.practiced} practised</span></div>
     <div class="stat">${ic('target')}<b>${d.attempts ? pct(d.correct, d.attempts) + '%' : '–'}</b><span>accuracy over ${d.attempts} answers</span></div>
     <div class="stat">${ic('flame')}<b>${d.streak}</b><span>day streak</span></div>
-    <div class="stat">${ic('clock')}<b>${d.minutes}</b><span>minutes practised</span></div>
+    <div class="stat">${ic('clock')}<b>${Math.round(d.minutes)}</b><span>minutes practised</span></div>
     <div class="stat">${ic('rotate')}<b>${d.due}</b><span>due for review</span></div>
     <div class="stat">${ic('check')}<b>${d.mastered}</b><span>mastered (box 5 or higher)</span></div></section>`;
   const charts = `<section class="grid2">

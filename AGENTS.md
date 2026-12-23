@@ -171,12 +171,12 @@ Load order (from `index.html`): `util, state, lang, audio, ui, shell, audio_job,
 * Practice modes are `MODES` in `state.js`; the server stores the mode name as text, so a new mode needs no backend change. `practice_session.js::modeFits` says which modes suit a sentence (Fill the gap >= 2 words, Word order 3-16 words); the gap word (`SES.gap`, `clozePick` prefers My words *to learn*, marks prefetched by `prefetchMarks` in `beginSession`) and the tiles (`SES.order`) are drawn once per card, like the mode.
 * `state.js`: modes, preferences `P` (saved), app state `S` (`S.db` = current database, `S.view`), `NAV`, `api(path, {method, body, params})` which always adds `db`, `engine` and `voice` to the query.
 * `events.js`: one delegated listener per event type:
-  * `data-act="name"` on a clickable element -> `ACT.name(el, event)`
+  * `data-act="name"` on a clickable element -> `ACT.name(el, event)`; return its promise, then errors are shown and a double click runs it once
   * `data-chg="name"` -> `CHG.name(el)` on change
   * `data-inp="name"` -> `INP.name(el)` on input, debounced **per field** (250 ms)
   * `data-play="text" data-lang="<code>"` plays audio
   Errors thrown by handlers become toasts.
-* `shell.js`: page frame, `TITLES`, `route()` maps `#/view` to `vDashboard`, `vPractice`, `vLibrary`, `vWords`, `vAnki`, `vImport`, `vSettings`.
+* `shell.js`: page frame, `TITLES`, `route()` maps `#/view` to `vDashboard`, `vPractice`, `vLibrary`, `vWords`, `vAnki`, `vImport`, `vSettings`. A view that waits for the server takes `const here = onPage('library')` first and returns when `!here()` after the wait, so a late answer is not drawn over another page. Call `leaveDb()` whenever `S.db` changes: selections and the session hold ids of the old database.
 * `ui.js`: `toast`, `modal({title, body, actions, onOpen})` (Promise; an action with `collect(el)` returns its value or `false` to keep the dialog open), `askText`, `askLevel`, `confirmBox`.
 
 Add a view: create `js/<view>.js` with `async function vName()` that renders into `#view` and registers handlers with `Object.assign(ACT, {...})`; add it to `NAV` (state.js), `TITLES` and the `route()` map (shell.js) and a `<script>` tag before `events.js`. Use the existing CSS classes (`card`, `btn`, `seg`, `chip`, `mode`, `tbl`, `pill`, `switch`, `f`, `hint`) and the design tokens in `css/base.css` (`--fjord`, `--rorbu`, `--birch`, `--amber`, `--paper`, `--line`, ...); dark mode is `html[data-theme=dark]`.

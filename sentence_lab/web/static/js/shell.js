@@ -15,7 +15,12 @@ function dbPicker() {
 }
 const TITLES = {dashboard: 'Dashboard', practice: 'Practice', library: 'Library', words: 'Words', anki: 'Anki decks', import: 'Import', settings: 'Settings'};
 function go(v) { if (location.hash !== '#/' + v) location.hash = '#/' + v; else route(); }
+/* A view waits for the server, and meanwhile another page or database may be opened. `const here = onPage('library')` before
+   the waiting, and `if (!here()) return` after it: the late answer is then not drawn over the new page. */
+let PAGE = 0;
+const onPage = v => { const n = PAGE; return () => n === PAGE && S.view === v; };
 async function route() {
+  const n = ++PAGE;
   const v = (location.hash.replace(/^#\/?/, '') || 'dashboard').split('/')[0];
   S.view = TITLES[v] ? v : 'dashboard';
   $$('.nav a').forEach(a => a.classList.toggle('on', a.dataset.v === S.view));
@@ -23,8 +28,10 @@ async function route() {
   $('#ptitle').textContent = TITLES[S.view];
   $('#view').innerHTML = '<div class="loading"><div class="spin"></div></div>';
   try { await ({dashboard: vDashboard, practice: vPractice, library: vLibrary, words: vWords, anki: vAnki, import: vImport, settings: vSettings})[S.view](); }
-  catch (e) { $('#view').innerHTML = `<div class="card empty"><h3>Something went wrong</h3><p class="muted">${esc(e.message)}</p><button class="btn" data-act="reload">Try again</button></div>`; }
+  catch (e) { if (n === PAGE) $('#view').innerHTML = `<div class="card empty"><h3>Something went wrong</h3><p class="muted">${esc(e.message)}</p><button class="btn" data-act="reload">Try again</button></div>`; }
 }
+/* another database (or an older state of this one): nothing that was selected or being practised belongs to it */
+function leaveDb() { AU.stop(); shStop(); micOff(); SES = null; L.page = A.page = 1; L.all = A.all = false; L.sel.clear(); A.sel.clear(); A.pv = null; }
 async function refreshDbs() { const i = await api('info'); S.info = i; S.dbs = i.dbs; if (!S.dbs.find(d => d.name === S.db)) S.db = S.dbs[0]?.name || null; LS.set('db', S.db); }
 function renderWelcome() {
   $('#ptitle').textContent = 'Welcome';
@@ -41,7 +48,7 @@ async function createDbDialog() {
       if ($('#ls', el).value === $('#lt', el).value) $('#ls', el).value = ''; langNote(el); }); },
     actions: [{label: 'Cancel', value: null}, {label: 'Create', cls: 'primary', collect: el => { const l = langPick(el), name = $('#mv', el).value.trim(); if (!name) toast('Give the database a name.', 'bad'); return l && name ? {name, ...l} : false; }}]});
   if (!v) return false;
-  const r = await api('dbs', {method: 'POST', body: v}); SES = null;
+  const r = await api('dbs', {method: 'POST', body: v}); leaveDb();
   S.db = r.name; LS.set('db', S.db); await refreshDbs(); renderShell(); toast('Database created. Now add your sentences.', 'ok'); go('import'); return true;
 }
 
@@ -55,5 +62,5 @@ Object.assign(ACT, {
   golib: () => go('library')
 });
 Object.assign(CHG, {
-  dbsel: async el => { if (el.value === '__new') { el.value = S.db; return createDbDialog(); } S.db = el.value; LS.set('db', S.db); SES = null; renderShell(); L.page = A.page = 1; L.all = A.all = false; L.sel.clear(); A.sel.clear(); route(); }
+  dbsel: async el => { if (el.value === '__new') { el.value = S.db; return createDbDialog(); } S.db = el.value; LS.set('db', S.db); leaveDb(); renderShell(); route(); }
 });

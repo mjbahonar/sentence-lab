@@ -112,7 +112,7 @@ async function vWords() {
   if (!P.dict) return $('#view').innerHTML = `<div class="card wsetup"><div class="wc-ic">${ic('book', 30)}</div><h3>The dictionary is turned off</h3>
     <p class="muted">Turn it on to click words in your sentences, keep a list of the words you know and practise sentences with one new word. You can turn it off again in Settings.</p>
     <div class="row"><button class="btn primary" data-act="dicton">${ic('check', 16)} Turn the dictionary on</button></div></div>`;
-  W.status = await api('dict/status');
+  const here = onPage('words'); W.status = await api('dict/status'); if (!here()) return;
   if (!W.status.ok) return drawSetup();
   $('#view').innerHTML = '<div id="wtop"><div class="loading"><div class="spin"></div></div></div>';
   await loadVocab();
@@ -120,8 +120,8 @@ async function vWords() {
 async function loadVocab(keep) {
   /* the first visit parses many dictionary entries (later visits use the cache in norsk_data) */
   const slow = setTimeout(() => { const sp = $('#view .spinner') || $('#view .loading'); if (sp && S.view === 'words') sp.insertAdjacentHTML('afterend', '<p class="muted" style="text-align:center">Reading the dictionary for the first time. This takes a few seconds once; after that the page opens at once.</p>'); }, 1500);
-  let v; try { v = await api('words/vocab'); } finally { clearTimeout(slow); }
-  if (S.view !== 'words') return;
+  const here = onPage('words'); let v; try { v = await api('words/vocab'); } finally { clearTimeout(slow); }
+  if (!here()) return;
   if (!v.dict) return vWords();
   W.vocab = v; if (!keep) W.more = 150; drawWords(keep);
 }

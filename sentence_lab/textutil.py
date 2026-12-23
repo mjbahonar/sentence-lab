@@ -41,6 +41,12 @@ def norm_text(s):
     return " ".join("".join(c if c.isalnum() or unicodedata.category(c)[0] == "M" else " " for c in s).split())
 
 
+def has_text(q, *texts):
+    """Is q part of one of the texts? Big and small letters are the same, also Å and å (LIKE in SQLite knows only A to Z)."""
+    q = unicodedata.normalize("NFC", q or "").lower()
+    return any(q in unicodedata.normalize("NFC", t or "").lower() for t in texts)
+
+
 @lru_cache(maxsize=64)
 def word_list(words):
     """'coffee, cup of tea' -> the words and phrases to look for."""

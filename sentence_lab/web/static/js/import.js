@@ -3,6 +3,11 @@
    Needs: shell.js */
 let IMP = null;
 const colName = i => (i >= 26 ? colName(Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + i % 26);
+/* a file that is dropped next to the box: without this the browser would leave the app and open the file */
+for (const ev of ['dragover', 'drop']) document.addEventListener(ev, e => {
+  if (e.defaultPrevented || ![...(e.dataTransfer?.types || [])].includes('Files')) return;
+  e.preventDefault(); if (ev === 'drop' && S.view === 'import' && !$('.overlay') && e.dataTransfer.files[0]) uploadFile(e.dataTransfer.files[0]);
+});
 function vImport() {
   IMP = null;
   $('#view').innerHTML = `<div class="steps"><div class="card"><h3>Add sentences to “${esc(S.db)}”</h3><p class="sub">Choose an Excel (.xlsx) or CSV file, or a <b>.zip from Sub Studio</b> (sentences with their real audio). One row is one sentence. Columns called <b>${tName()}</b>${LX.s ? `, <b>${sName()}</b>` : ''}, <b>Tags</b> and <b>Level</b> are found automatically, and you can check everything before it is added.${LX.s ? '' : ' A plain text file with one sentence per line works too.'}</p>
@@ -14,7 +19,9 @@ function vImport() {
   $('#file').addEventListener('change', e => e.target.files[0] && uploadFile(e.target.files[0]));
 }
 async function uploadFile(f) {
+  const db = S.db;
   try { const r = await fetch('/api/import/preview?' + new URLSearchParams({filename: f.name, db: S.db}), {method: 'POST', body: f}), j = await r.json(); if (!r.ok) throw new Error(j.error);
+    if (S.view !== 'import' || db !== S.db) return;
     IMP = Object.assign(j, {dupes: 'skip', extra: '', dlevel: 1}); drawImport(); } catch (e) { toast(e.message, 'bad'); }
 }
 async function reparse(params) {

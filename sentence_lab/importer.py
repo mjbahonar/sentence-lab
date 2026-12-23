@@ -6,6 +6,7 @@ audio clips it names; on import each clip becomes the sentence's recording (tts.
 """
 import csv
 import io
+import locale
 import re
 import time
 import uuid
@@ -82,6 +83,29 @@ def read_package(data):
     return (z, csvs[0]) if csvs else None
 
 
+def _decode(data):
+    """The text of a CSV or text file. Excel saves "CSV" in the old code page of Windows and "Unicode text" as UTF-16."""
+    if data[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return data.decode("utf-16", errors="replace")
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        page = locale.getpreferredencoding(False)
+        return data.decode("cp1252" if page.lower().replace("-", "") in ("utf8", "ascii", "usascii", "ansi_x3.41968") else page, errors="replace")
+
+
+def _plain(text):
+    """A .txt with one sentence per line: no tabs, and not the same number of separators in every line ("Hi, you." is one sentence)."""
+    lines = [x for x in text.splitlines() if x.strip()][:50]
+    if "\t" in text or not lines:
+        return False
+    for sep in (";", ","):
+        n = {len(re.findall(sep + r"(?=\S)", x)) for x in lines}
+        if len(n) == 1 and n != {0}:
+            return False
+    return True
+
+
 def _text_rows(text):
     first = text.split("\n", 1)[0]
     delim = max([",", ";", "\t"], key=first.count)
@@ -92,7 +116,7 @@ def parse_table(filename, data, sheet=None):
     try:
         pkg = read_package(data)
         if pkg:
-            rows = _text_rows(pkg[0].read(pkg[1]).decode("utf-8-sig", errors="replace"))
+            rows = _text_rows(_decode(pkg[0].read(pkg[1])))
             names, sheet = ["Package"], "Package"
         elif filename.lower().endswith((".xlsx", ".xlsm")) or data[:2] == b"PK":
             sheets = read_xlsx(data)
@@ -102,7 +126,8 @@ def parse_table(filename, data, sheet=None):
             sheet = sheet if sheet in sheets else names[0]
             rows = sheets[sheet]
         else:
-            rows = _text_rows(data.decode("utf-8-sig", errors="replace"))
+            text = _decode(data)
+            rows = [[x] for x in text.splitlines()] if filename.lower().endswith(".txt") and _plain(text) else _text_rows(text)
             names, sheet = ["Text file"], "Text file"
     except ApiError:
         raise

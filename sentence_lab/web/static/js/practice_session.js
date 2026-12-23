@@ -13,7 +13,10 @@ function diffHtml(target, typed) {
 const cur = () => SES.queue[SES.i];
 /* the words of a sentence, for Fill the gap and Word order */
 const pwords = t => [...String(t || '').matchAll(WRE)].map(m => ({w: m[0], i: m.index}));
-const modeFits = (k, s) => { const n = pwords(s.norwegian).length;
+/* Word order also needs the numbers: "Toget går 9.30" has three tiles */
+const ORE = /\p{N}+(?:[.,:]\p{N}+)+|[\p{L}\p{N}][\p{L}\p{M}\p{N}]*(?:[-'’\u200c][\p{L}\p{N}][\p{L}\p{M}\p{N}]*)*/gu;
+const owords = t => [...String(t || '').matchAll(ORE)].map(m => m[0]);
+const modeFits = (k, s) => { const n = (k === 'order' ? owords : pwords)(s.norwegian).length;
   return modeOn(k) && (trOf(s) || k !== 'translate') && (k !== 'cloze' || n >= 2) && (k !== 'order' || (n >= 3 && n <= 16)); };
 /* which word to hide: the one the session was made for, one of My words "to learn" if there is one, else a longer word that is not a name */
 function clozePick(s) {
@@ -26,7 +29,7 @@ function clozePick(s) {
 /* the first word without its capital, so it does not give the order away (German nouns and English I keep theirs) */
 const midWord = w => /^\p{Lu}{2}/u.test(w) || LX.t === 'de' || (LX.t === 'en' && /^I(?!\p{L})/u.test(w)) ? w : lower(w[0]) + w.slice(1);
 function orderTiles(s) {
-  const ws = pwords(s.norwegian).map((x, j) => ({t: j === 0 ? midWord(x.w) : x.w, id: j}));
+  const ws = owords(s.norwegian).map((w, j) => ({t: j === 0 ? midWord(w) : w, id: j}));
   let mix = ws.slice();
   for (let n = 0; n < 8; n++) { mix = ws.slice().sort(() => Math.random() - .5); if (mix.some((x, j) => x.t !== ws[j].t)) break; }
   return {bank: mix, line: [], end: (s.norwegian.trim().match(/[.!?…؟。！？।]+$/) || [''])[0]};
@@ -37,6 +40,7 @@ function drawOrder() {
   $('#obank').innerHTML = o.bank.map(x => chip(x, 'ord-add')).join('');
 }
 function renderCard() {
+  if (S.view !== 'practice') return;                                        /* left while the answer was being saved: drawn on return */
   const s = cur(), ms = SES.modes.filter(k => modeFits(k, s));
   /* the mode is drawn once per card, so leaving the page and coming back shows the same question */
   const mode = SES.modeAt === SES.i && SES.cmode ? SES.cmode : ms.length ? ms[Math.floor(Math.random() * ms.length)] : 'dictation';
@@ -100,25 +104,26 @@ function reveal() {
   if (P.autoAnswer) { const tr = mode === 'listen' && trOf(s); AU.play(tr || s.norwegian, tr ? LX.s : LX.t); }
 }
 async function grade(ok) {
-  if (!SES || !SES.revealed || SES.busy) return; SES.busy = true; const s = cur();
+  if (!SES || !SES.revealed || SES.busy) return; const ses = SES, s = cur(); ses.busy = true;
   if (SES.cmode === 'shadow') { SES.ms = Date.now() - SES.t0; shStop(); }
   try {
     await api('attempt', {method: 'POST', body: {id: s.id, correct: ok, mode: SES.cmode, ms: SES.ms, answer: SES.typed}});
+    if (SES !== ses) return;                                                /* another session or database meanwhile */
     SES.results.push({s, ok, ms: SES.ms});
     if (!ok && P.requeue && !SES.requeued.has(s.id)) { SES.requeued.add(s.id); SES.queue.push(s); }
     AU.stop(); SES.i++;
     if (SES.i >= SES.queue.length) { SES.done = true; renderSummary(); } else renderCard();
-  } catch (e) { toast(e.message, 'bad'); } finally { SES.busy = false; }
+  } catch (e) { toast(e.message, 'bad'); } finally { ses.busy = false; }
 }
 function renderSummary() {
-  micOff();
+  micOff(); if (S.view !== 'practice') return;
   const r = SES.results, ok = r.filter(x => x.ok).length, mins = Math.max(1, Math.round((Date.now() - SES.startedAt) / 60000));
   const last = new Map(); r.forEach(x => last.set(x.s.id, x)); const missed = [...last.values()].filter(x => !x.ok).map(x => x.s);
   $('#view').innerHTML = `<div class="summary"><div class="card" style="text-align:center;display:grid;gap:8px;justify-items:center"><h3 style="margin:0">Session finished</h3>
-    <div class="bigpct" style="color:${pct(ok, r.length) >= 70 ? 'var(--birch)' : 'var(--amber)'}">${pct(ok, r.length)}%</div>
-    <p class="muted">${ok} of ${r.length} answers right in about ${mins} min</p>
+    ${r.length ? `<div class="bigpct" style="color:${pct(ok, r.length) >= 70 ? 'var(--birch)' : 'var(--amber)'}">${pct(ok, r.length)}%</div>
+    <p class="muted">${ok} of ${r.length} answers right in about ${mins} min</p>` : '<p class="muted">You did not mark any sentence as right or wrong, so your progress is unchanged.</p>'}
     <div class="row" style="justify-content:center"><button class="btn primary" data-act="newsession">${ic('rotate', 16)} New session</button>${missed.length ? `<button class="btn" data-act="redomissed">Practise ${missed.length} missed again</button>` : ''}<button class="btn ghost" data-act="godash">Dashboard</button></div></div>
-    ${missed.length ? `<div class="card"><h3>Still to learn</h3><div class="feed">${missed.map(s => `<div class="it"><button class="icon-btn sm" data-play="${esc(s.norwegian)}" data-lang="${LX.t}" title="Play" aria-label="Play">${ic('volume', 16)}</button><div style="flex:1"><b ${tAttr()}>${nwords(s.norwegian)}</b><div class="muted" ${sAttr()}>${esc(trOf(s))}</div></div></div>`).join('')}</div></div>` : '<div class="card empty"><h3>Perfect round</h3><p class="muted">Every sentence was right.</p></div>'}</div>`;
+    ${missed.length ? `<div class="card"><h3>Still to learn</h3><div class="feed">${missed.map(s => `<div class="it"><button class="icon-btn sm" data-play="${esc(s.norwegian)}" data-lang="${LX.t}" title="Play" aria-label="Play">${ic('volume', 16)}</button><div style="flex:1"><b ${tAttr()}>${nwords(s.norwegian)}</b><div class="muted" ${sAttr()}>${esc(trOf(s))}</div></div></div>`).join('')}</div></div>` : !r.length ? '' : '<div class="card empty"><h3>Perfect round</h3><p class="muted">Every sentence was right.</p></div>'}</div>`;
   markWords($('#view'));
 }
 
@@ -127,8 +132,8 @@ Object.assign(ACT, {
   reveal,
   hint: () => { const s = cur(), w = LX.info(LX.t).spaces ? s.norwegian.replace(/[.,!?;:،؛؟¿¡]/g, '').split(/\s+/).filter(Boolean) : [s.norwegian.replace(/[\p{P}\s]/gu, '')]; SES.hint = !SES.hint;
     const dots = x => { const c = [...x]; return c[0] + '·'.repeat(Math.max(0, c.length - 1)); };
-    if (SES.cmode === 'order') { const o = SES.order, next = pwords(s.norwegian)[o.line.length]; if (!SES.hint || !next) return $('#hint').innerHTML = '';
-      return $('#hint').innerHTML = `<div class="hintline">Next word: ${esc(o.line.length ? next.w : midWord(next.w))}</div>`; }
+    if (SES.cmode === 'order') { const o = SES.order, next = owords(s.norwegian)[o.line.length]; if (!SES.hint || !next) return $('#hint').innerHTML = '';
+      return $('#hint').innerHTML = `<div class="hintline">Next word: ${esc(o.line.length ? next : midWord(next))}</div>`; }
     $('#hint').innerHTML = SES.hint ? `<div class="hintline" dir="auto">${SES.cmode === 'listen' ? (LX.info(LX.t).spaces ? w.length + ' words' : [...w[0]].length + ' characters') : SES.cmode === 'cloze' ? dots(SES.gap.w) + ` (${SES.gap.w.length} letters)` : w.map(dots).join('  ')}</div>` : ''; },
   'ord-add': b => { const o = SES.order, j = o.bank.findIndex(x => x.id == b.dataset.id); if (j < 0 || SES.revealed) return; o.line.push(o.bank.splice(j, 1)[0]); drawOrder(); },
   'ord-del': b => { const o = SES.order, j = o.line.findIndex(x => x.id == b.dataset.id); if (j < 0 || SES.revealed) return; o.bank.push(o.line.splice(j, 1)[0]); drawOrder(); },
@@ -139,12 +144,18 @@ Object.assign(ACT, {
   redomissed: () => { const last = new Map(); SES.results.forEach(x => last.set(x.s.id, x)); const rows = [...last.values()].filter(x => !x.ok).map(x => x.s); beginSession(rows, SES.modes, SES.word); },
   'star-cur': async b => { const s = cur(); s.starred = s.starred ? 0 : 1; await api('sentences/' + s.id, {method: 'PUT', body: {starred: !!s.starred}}); b.classList.toggle('on', !!s.starred); },
   mic: b => { const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return; const rec = new SR(); rec.lang = LX.info(SES.cmode === 'listen' && LX.s ? LX.s : LX.t).locale; rec.interimResults = true;
-    b.classList.add('playing'); rec.onresult = e => { const a = $('#ans'); if (a) a.value = [...e.results].map(r => r[0].transcript).join(' '); }; rec.onend = rec.onerror = () => b.classList.remove('playing'); rec.start(); }
+    b.classList.add('playing'); rec.onresult = e => { const a = $('#ans'); if (a) a.value = [...e.results].map(r => r[0].transcript).join(' '); }; rec.onend = () => b.classList.remove('playing');
+    rec.onerror = e => { b.classList.remove('playing'); const m = {'not-allowed': 'The browser may not use the microphone. Allow it next to the address.', network: 'Speaking an answer needs an internet connection in this browser.', 'audio-capture': 'No microphone was found.', 'no-speech': 'Nothing was heard.'}[e.error]; if (m) toast(m, 'bad'); }; rec.start(); }
 });
 
+let tabbed = false;                      /* moving with Tab, not with the mouse */
+document.addEventListener('pointerdown', () => { tabbed = false; }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Tab') tabbed = true; }, true);
 /* keyboard shortcuts while practising */
 document.addEventListener('keydown', e => {
   if (!SES || S.view !== 'practice' || SES.done || $('.overlay')) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;          /* Alt+Left, Ctrl+R ... belong to the browser */
+  if ((e.key === ' ' || e.key === 'Enter') && tabbed && document.activeElement.matches('button,a,summary')) return;   /* chosen with Tab: press that button */
   const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
   if (!typing && SES.cmode === 'order' && !SES.revealed && e.key === 'Backspace' && SES.order.line.length) { e.preventDefault(); SES.order.bank.push(SES.order.line.pop()); return drawOrder(); }
   if (typing) { if (e.key === 'Enter' && !SES.revealed) { e.preventDefault(); reveal(); } return; }

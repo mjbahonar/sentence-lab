@@ -31,8 +31,9 @@ async function openAnki(target) {
 }
 
 async function vAnki() {
+  const here = onPage('anki'); if (!here()) return;
   await akSaveNow();
-  A.decks = (await api('anki/decks')).decks; S.tags = (await api('tags')).tags;
+  const [dk, t] = await Promise.all([api('anki/decks'), api('tags')]); if (!here()) return; A.decks = dk.decks; S.tags = t.tags;
   if (!A.form || A.formDb !== S.db || !A.decks.find(d => d.id === A.form.id)) {
     const last = LS.get('ankiDeck', {})[S.db];
     akOpen(A.decks.find(x => x.id === last) || A.decks[0]);
@@ -136,10 +137,12 @@ async function akCreate(copyFrom) {
   await api('anki/decks', {method: 'POST', body: {name: res.name, deck_id: res.num, create: true, ...settings}});
   A.decks = (await api('anki/decks')).decks;
   akOpen(A.decks.find(d => d.id === res.num)); A.inDeck = ''; toast('Deck created', 'ok');
-  drawDecks(); drawForm(); loadAk();
+  if (S.view !== 'anki') return; drawDecks(); drawForm(); return loadAk();
 }
 async function loadAk() {
-  A.data = await api('sentences', {params: {...akFilter(), sort: 'id', dir: 'asc', page: A.page, size: A.size}});
+  const run = A.run = (A.run || 0) + 1, here = onPage('anki'), d = await api('sentences', {params: {...akFilter(), sort: 'id', dir: 'asc', page: A.page, size: A.size}});
+  if (run !== A.run || !here() || !$('#akList')) return;   /* a newer search is on its way */
+  A.data = d;
   if (A.page > A.data.pages) { A.page = A.data.pages; return loadAk(); }
   drawAkList(); akRefresh();
 }
@@ -165,21 +168,21 @@ const akRefresh = debounce(async () => {
   if (!n) { $('#akSum').textContent = 'Select one or more sentences'; $('#akSumSub').textContent = 'Tick them in the list, or use "Select all matching".'; }
   else {
     try { const c = await api('anki/count', {method: 'POST', body: {...akTarget(), types: s.types, en_audio: s.en_audio, ...akEngine()}});
-      const miss = c.missing_no + c.missing_en;
+      if (!$('#akSum')) return; const miss = c.missing_no + c.missing_en;
       $('#akSum').textContent = `${c.sentences} sentence${c.sentences === 1 ? '' : 's'} → about ${c.cards} cards`;
       $('#akSumSub').innerHTML = `${esc(A.form ? A.form.name || 'Unnamed deck' : 'No deck yet')} · ${s.formats.map(f => f === 'apkg' ? 'Anki deck' : 'HTML page').join(' + ')} · ` +
-        (miss ? `<span class="warn">${miss} audio file${miss === 1 ? '' : 's'} missing, downloaded when you build</span> <a href="#" data-act="ak-dlaudio">Download now</a>` : '<span class="ok">all audio ready</span>'); } catch (e) { $('#akSum').textContent = e.message; }
+        (miss ? `<span class="warn">${miss} audio file${miss === 1 ? '' : 's'} missing, downloaded when you build</span> <a href="#" data-act="ak-dlaudio">Download now</a>` : '<span class="ok">all audio ready</span>'); } catch (e) { if ($('#akSum')) $('#akSum').textContent = e.message; else return; }
   }
   const id = A.pv || (A.sel.size ? [...A.sel][0] : A.data?.rows[0]?.id);
   const fr = $('#akPreview'); if (!fr) return;
   if (!id || !s.types.length) { fr.srcdoc = ''; $('#akPvNote').textContent = s.types.length ? 'No sentence to show.' : 'Choose a card type.'; return; }
   try {
-    const r = await api('anki/preview', {method: 'POST', body: {id, types: s.types, en_audio: s.en_audio, footer: s.footer, footer_front: s.footer_front, theme: A.pvTheme, ...akEngine()}});
+    const r = await api('anki/preview', {method: 'POST', body: {id, types: s.types, en_audio: s.en_audio, footer: s.footer, footer_front: s.footer_front, theme: A.pvTheme, ...akEngine()}}); if (!fr.isConnected) return;
     const row = A.data.rows.find(x => x.id === id);
     $('#akPvNote').textContent = `Front and back of every card for “${row ? row.norwegian : 'this sentence'}”. Click a play button to listen.`;
     fr.onload = () => { try { fr.style.height = Math.max(240, fr.contentDocument.documentElement.scrollHeight + 4) + 'px'; } catch (e) {} };
     fr.srcdoc = r.html;
-  } catch (e) { $('#akPvNote').textContent = e.message; }
+  } catch (e) { if (fr.isConnected) $('#akPvNote').textContent = e.message; }
 }, 300);
 
 function akCheck() {
@@ -261,7 +264,7 @@ Object.assign(ACT, {
   'ak-pv': b => { A.pv = +b.dataset.id; drawAkList(); akRefresh(); },
   'ak-all': () => { A.all = true; drawAkList(); akRefresh(); },
   'ak-none': () => { A.all = false; A.sel.clear(); drawAkList(); akRefresh(); },
-  'ak-page': b => { A.page += +b.dataset.v; loadAk(); },
+  'ak-page': b => { A.page += +b.dataset.v; return loadAk(); },
   'ak-link': async () => {
     const r = await modal({title: 'Insert link', body: `<label class="f">Text to show<input class="input" id="lk-t" placeholder="My book"></label><label class="f">Web address<input class="input" id="lk-u" placeholder="https://example.com"></label>`,
       actions: [{label: 'Cancel', value: null}, {label: 'Insert', cls: 'primary', collect: el => { let u = $('#lk-u', el).value.trim(); const t = $('#lk-t', el).value.trim().replace(/[\[\]]/g, '');
@@ -286,11 +289,11 @@ Object.assign(ACT, {
   }
 });
 TOPICS.anki = {st: A, changed: () => { A.page = 1; A.all = false; return loadAk(); }};
-INP.akq = el => { A.q = el.value; A.page = 1; A.all = false; loadAk(); };
+INP.akq = el => { A.q = el.value; A.page = 1; A.all = false; return loadAk(); };
 INP.akfooter = el => { A.form.settings.footer = el.value; akChanged({list: false}); };
 INP.akname = el => { A.form.name = el.value; akChanged(); };
 Object.assign(CHG, {
-  akf: el => { A[el.dataset.k] = el.value; A.page = 1; A.all = false; loadAk(); },
+  akf: el => { A[el.dataset.k] = el.value; A.page = 1; A.all = false; return loadAk(); },
   akset: el => { A.form.settings[el.dataset.k] = el.checked; akChanged({list: false}); },
   akfmt: el => { const f = A.form.settings.formats.filter(x => x !== el.dataset.v); if (el.checked) f.push(el.dataset.v);
     if (!f.length) { el.checked = true; return toast('Keep at least one file: Anki deck or HTML page.', 'bad'); }

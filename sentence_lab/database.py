@@ -110,6 +110,7 @@ def connect(name, must_exist=True):
     con.create_function("nt_rec", 1, tts.rec_name)
     con.create_function("nt_word", 4, lambda t, role, words, start: int(bool(langs[role]) and textutil.has_word(
         t, words, bool(start), langs[role] not in languages.NO_SPACES)))
+    con.create_function("nt_has", 4, lambda q, a, b, c: int(textutil.has_text(q, a, b, c)))
     con.create_function("nt_translated", 0, lambda: 1 if langs[1] else 0)
     return con
 
