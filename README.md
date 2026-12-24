@@ -6,6 +6,8 @@
 
 It runs on your own computer, in your browser. No account, no subscription, nothing to install except Python.
 
+[Watch the 8 second promo](assets/promo.mp4)
+
 ![Shadowing: the speaker and your own recording on the same time scale](docs/shadowing.png)
 
 **راهنمای فارسی:** [README_fa.md](README_fa.md) (a short guide to every feature, in Persian)
