@@ -46,8 +46,8 @@ function micOff() {
 const micLater = () => { clearTimeout(MIC.timer); MIC.timer = setTimeout(() => { if (SH.state === 'idle') micOff(); else micLater(); }, MIC_KEEP); };
 
 /* Record until SH.off(), a silence (`ends`) or the longest time. `say` = ms the speaker needs for the same words, `quiet` = ms of
-   silence that end it, `along` = a promise while the speaker is still talking. Gives a sound for SH.me; null = nothing was heard; undefined = dropped. */
-function micTake({ends, auto, say, quiet, along}) {
+   silence that end it, `along` = a promise while the speaker is still talking, `voice` = noise alone counts as nothing, `here` = false when the page is gone. Gives a sound for SH.me; null = nothing was heard; undefined = dropped. */
+function micTake({ends, auto, say, quiet, along, voice, here = () => !!$('#shadow')}) {
   const mic = MIC.now, rate = mic.ctx.sampleRate, step = Math.round(rate / 100), limit = say * 1.6 + 2500, chunks = [], live = SH.live = [];
   let n = 0, top = 0, peak = 0, floor = 1, loud = 0, last = 0, busy = !!along, tail = 0;
   along?.then(() => { busy = false; last = n / rate * 1000; });
@@ -57,12 +57,12 @@ function micTake({ends, auto, say, quiet, along}) {
       clearTimeout(tail); mic.on = null; SH.off = null; SH.live = null;
       if (dropped) return resolve(undefined);
       const x = new Float32Array(n); let at = 0; chunks.forEach(b => { x.set(b, at); at += b.length; });
-      resolve(ends && loud < 3 && n / rate * 1000 > limit ? null : micLevel(x, rate));
+      resolve(loud < 3 && (voice || (ends && n / rate * 1000 > limit)) ? null : micLevel(x, rate));
     };
     /* off(): the user is done, sound still on its way is kept; off(true): at once; off(true, true): forget it */
     const off = SH.off = (now, dropped) => { if (now) finish(dropped); else tail = tail || setTimeout(finish, TAKE_TAIL); };
     mic.on = b => {
-      if (!$('#shadow')) { off(true, true); return micOff(); }                /* the page is gone, e.g. another database was opened */
+      if (!here()) { off(true, true); return micOff(); }                /* the page is gone, e.g. another database was opened */
       chunks.push(b);
       for (const v of b) {
         top = Math.max(top, Math.abs(v)); n++; if (n % step) continue;
@@ -71,7 +71,7 @@ function micTake({ends, auto, say, quiet, along}) {
         const ms = live.length * 10, now = Math.max(...live.slice(-5));
         if (ms > 150) floor = Math.min(floor, Math.max(now, .002));
         if (now > Math.max(.008, floor * 3)) { loud++; last = ms; }
-        $('#shrec')?.style.setProperty('--lv', Math.min(1, now / Math.max(.05, peak)).toFixed(2));
+        $('#shrec,#say')?.style.setProperty('--lv', Math.min(1, now / Math.max(.05, peak)).toFixed(2));
       }
       const ms = n / rate * 1000; if (busy) last = ms;
       shDrawSoon();

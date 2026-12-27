@@ -61,7 +61,7 @@ const langFields = (t, s) => `<label class="f">I practise<select id="lt" style="
 /* what does not work for the chosen language, shown under the fields */
 function langNote(el) {
   const l = LX.info($('#lt', el).value), voice = !l.voices.length && !l.google ? 'There is no online voice for this language, so only your browser’s own voices can speak it.'
-    : !l.google && !S.info.edge ? 'This language needs the free voices of edge-tts: run “pip install edge-tts” and start the app again.' : '';
+    : !l.google && !S.info.edge ? 'This language needs the free voices of edge-tts: install them in Settings → Programs and folders.' : '';
   $('#lnote', el).textContent = [voice, l.spaces ? '' : 'It is written without spaces, so Fill the gap and Word order are not offered.'].filter(Boolean).join(' ');
 }
 function langPick(el) {

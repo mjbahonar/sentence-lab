@@ -28,7 +28,7 @@ const STRATS = [
 /* Themes: [id, name, description]. They share one layout (css/layout.css) and differ in colours and fonts:
    'classic' is the tokens in base.css, another id is css/theme-<id>.css. Each has a light and a dark version (P.theme). */
 const SKINS = [['classic', 'Classic', 'Fjord blue'], ['calm', 'Calm', 'Soft sage green']];
-const DEF = {theme: 'auto', skin: 'classic', engine: 'auto', voice: 'pernille', voices: {}, rate: 1, autoplay: true, autoAnswer: true, goal: 20, requeue: true, typeAnswer: true, shTogether: false, shHide: false, shMelody: true, shRounds: 1, shNext: false, shEnds: true, shCheck: false, shModel: '', fa: false, dict: true,
+const DEF = {theme: 'auto', skin: 'classic', engine: 'auto', voice: 'pernille', voices: {}, rate: 1, autoplay: true, autoAnswer: true, goal: 20, requeue: true, typeAnswer: true, shTogether: false, shHide: false, shMelody: true, shRounds: 1, shNext: false, shEnds: true, shCheck: false, models: {}, fa: false, dict: true,
   cfg: {modes: ['listen'], lmin: 1, lmax: 10, tags: [], tag_mode: 'any', strategy: 'smart', days: 7, count: 20, shuffle: true}};
 const P = Object.assign({}, DEF, LS.get('prefs', {}));
 P.cfg = Object.assign({}, DEF.cfg, P.cfg || {});
@@ -37,6 +37,7 @@ if (!Array.isArray(P.cfg.modes) || !P.cfg.modes.length || P.cfg.mode) {
   const m = P.cfg.mode; P.cfg.modes = m === 'mixed' ? MODE_KEYS.filter(k => k !== 'shadow') : MODES[m] ? [m] : (P.cfg.modes || []).filter(k => MODES[k]);
   if (!P.cfg.modes.length) P.cfg.modes = ['listen']; delete P.cfg.mode;
 }
+delete P.shModel;                          /* was one Whisper model for every language; now P.models */
 const savePrefs = () => LS.set('prefs', P);
 const S = {db: LS.get('db', null), dbs: [], view: 'dashboard', info: {}, tags: []};
 const NAV = [['dashboard', 'Dashboard', 'dashboard'], ['practice', 'Practice', 'headphones'], ['library', 'Library', 'database'], ['words', 'Words', 'book'], ['anki', 'Anki', 'cards'], ['import', 'Import', 'upload'], ['settings', 'Settings', 'settings']];

@@ -46,7 +46,7 @@ class SpeechTest(AppCase):
         say = lambda pcm="AAAA", lang="no", model="", **kw: self.call("speech/check", "POST", dict(pcm=pcm, lang=lang, model=model, **kw))
         st, r = say()
         self.assertEqual(st, 503)                       # no model: says how to get one
-        self.assertIn("--get-model", r["error"])
+        self.assertIn("Programs and folders", r["error"])
         self.add("small", "large-v3-turbo", "broken")
         st, r = self.call("speech")
         self.assertEqual((st, r["models"], r["package"]), (200, ["large-v3-turbo", "small", "broken"], True))
@@ -55,6 +55,11 @@ class SpeechTest(AppCase):
         self.assertEqual(self.call("speech/warm", "POST", {"model": "small"})[1]["model"], "small")
         self.assertEqual(say(model="small")[1]["model"], "small")
         self.assertEqual(say(model="../../x")[1]["model"], "large-v3-turbo")                    # only folders in models/
+        self.add("nb-whisper-medium")                   # made for Norwegian: the default there and nowhere else
+        self.assertEqual([say(lang=x)[1]["model"] for x in ("no", "en")], ["nb-whisper-medium", "large-v3-turbo"])
+        self.assertEqual(say(model="small")[1]["model"], "small")
+        self.assertEqual(self.call("speech/warm", "POST", {"lang": "no"})[1]["model"], "nb-whisper-medium")
+        self.assertEqual(self.call("speech")[1]["auto"], {"": "large-v3-turbo", "no": "nb-whisper-medium"})
         self.assertEqual(say("die")[0], 503)
         self.assertEqual(say()[0], 200)                 # starts again after a crash
         st, r = say(model="broken")

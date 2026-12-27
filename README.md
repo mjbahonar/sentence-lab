@@ -42,9 +42,26 @@ It runs on your own computer, in your browser. No account, no subscription, noth
    python run.py          (on macOS / Linux you may need: python3 run.py)
    ```
 
-Your browser opens by itself. Press `Ctrl+C` in the terminal to stop the app. If its port (8765) is busy it uses the next free one.
+Your browser opens by itself. Press `Ctrl+C` in the terminal to stop the app. If its port (8765) is busy it uses the next free one. Starting it a second time only opens the browser again.
 
-**Recommended, for natural voices:** `pip install -r requirements.txt` adds the free Edge neural voices. Without them the app uses Google Translate speech. Some languages, such as Persian, have only Edge voices.
+**The first start** installs three free packages by itself: natural voices (`edge-tts`), speech recognition (`faster-whisper`) and `ffmpeg` if the computer has none. This needs internet, about 300 MB, and goes on in the background. A window shows the progress and offers the speech models. The app also works without them.
+
+**Windows, Start menu and taskbar:** turn on the icon in **Settings > Programs and folders**, or double-click `Add to Start menu.bat` once. Then press the Windows key and type *Sentence Lab*. To pin it, right-click it there and choose *Pin to taskbar*. The app runs in a minimised window; close that window to stop it. If you move the folder, run the file again.
+
+### Programs and folders
+
+**Settings > Programs and folders** has everything the app can download or use from your computer:
+
+| | Get it | Already have it? |
+|---|---|---|
+| Natural voices (`edge-tts`) | Install, Update | found by itself |
+| Speech recognition (`faster-whisper`) | Install, Update | choose the Python that has it |
+| Speech models | Download | choose the folder with your models |
+| `ffmpeg` | Install | choose the program |
+| Norwegian dictionary | made by Anki Card Generator, no download | choose its folder |
+| App icon (Windows) | switches for the Start menu and the desktop | |
+
+It also shows where your data is. Without natural voices the app uses Google Translate speech; some languages, such as Persian, have only natural voices. By hand: `pip install -r requirements.txt`.
 
 ## First steps in the app
 
@@ -92,6 +109,14 @@ Tick one or more modes; with several ticked, each sentence uses one of them at r
 
 **Show answer** reveals the sentence and its translation, each with its own play button. If you typed an answer, it is compared with the correct sentence and the differences are highlighted. You then mark the sentence **Got it** or **Not yet**. The time of every answer is stored.
 
+### Say your answer
+
+In **Translate** press the microphone (or `Space` in the empty box, `V` without a box) and say the sentence. It stops by itself when you are silent, and what you said is written down. Then **Show answer** marks every word: green right, amber nearly right, red wrong. **Your voice** plays the recording. *Listen* and *Dictation* have a microphone next to the box.
+
+This uses Whisper on your own computer; [Check my words](#check-my-words) tells how to install it. Without Whisper the speech recognition of the browser is used (Chrome, Edge), which hears less well.
+
+After the answer of any exercise, **Shadow this sentence** (`P`) opens the same sentence for shadowing. `Esc` goes back to the answer.
+
 ### Shadowing
 
 Shadowing means saying a sentence right after (or together with) a native speaker, copying the rhythm and melody.
@@ -109,15 +134,18 @@ All of this works without internet, once the audio of the sentence is saved. Rec
 
 Turn on **Check my words** and [Whisper](https://github.com/SYSTRAN/faster-whisper), a free speech recognition program, writes down what it heard in your recording. Each word of the sentence is then shown as green (right), amber (nearly right) or red (wrong), with what was heard under it. `+` is an extra word. Grey is not judged, because Whisper misses that word in the speaker's voice too. It compares words, it does not grade your accent, and it can be wrong: sometimes it silently corrects a small mistake.
 
-Whisper runs on your own computer and is optional. To get it:
+Whisper runs on your own computer and is optional. Get it in **Settings > Programs and folders**, or by hand:
 
 ```
 pip install faster-whisper
 python run.py --get-model small              480 MB, about 1 second per check
 python run.py --get-model large-v3-turbo     1.6 GB, 2 to 3 seconds per check, hears better
+python run.py --get-model nb-whisper-medium  3 GB, only for Norwegian
 ```
 
-The times are from a laptop with a Core i7 processor. Loading the model takes 10 to 30 seconds the first time you open Shadowing. Models are kept in the `models/` folder of the app; delete a folder there to remove a model.
+`nb-whisper-medium` is made by the National Library of Norway. When it is there, the app uses it for Norwegian and a general model for other languages. **Settings > Speech recognition** has a default model for each language; the list in Shadowing changes it until you close the page.
+
+The times are from a laptop with a Core i7 processor. Loading the model takes 10 to 30 seconds the first time you open Shadowing. Models are kept in the `models/` folder of the app, or in the folder you choose; delete a folder there to remove a model.
 
 **Only sentences with a word.** Write a word or phrase in *Contains the word* (several with commas between them) and choose where to look: in the sentence, in the translation, or both. It finds whole words; tick *Longer words too* to find *cats* with *cat*. The page shows the first sentences it found. In *Fill the gap* this word is the one that is hidden.
 
@@ -137,7 +165,7 @@ The times are from a laptop with a Core i7 processor. Loading the model takes 10
 | Not seen for a while | not practised in the last N days |
 | Starred only | your favourites |
 
-Other options: session size, audio speed (0.6x to 1.2x), shuffle, automatic audio, typing box on or off, and asking missed sentences again at the end of the session. A microphone button lets you speak your answer in browsers that support speech recognition (Chrome, Edge).
+Other options: session size, audio speed (0.6x to 1.2x), shuffle, automatic audio, typing box on or off, and asking missed sentences again at the end of the session.
 
 **Spaced repetition.** Each sentence sits in a box from 0 to 6. A right answer moves it up one box and schedules the next review after 1, 3, 7, 14, 30 and 60 days. A wrong answer moves it down two boxes and brings it back in 10 minutes. Box 5 and higher counts as mastered.
 
@@ -234,7 +262,7 @@ Older versions kept audio in `lab_data/audio/` and `lab_data/recordings/`. At st
 
 To keep your data somewhere else, set the environment variable `SENTENCE_LAB_DATA` to a folder before starting.
 
-Nothing leaves your computer except the text of a sentence when audio is created with Google or Edge, and microphone audio if you use the speech recognition button (handled by your browser). Shadowing recordings never leave your computer: they stay in the memory of the page, and with *Check my words* they also go to the app on your own computer, which does not save them.
+Nothing leaves your computer except the text of a sentence when audio is created with Google or Edge, and, only if Whisper is not installed, what you say as an answer (the speech recognition of your browser may send it to its maker). Shadowing recordings never leave your computer: they stay in the memory of the page, and with Whisper they also go to the app on your own computer, which does not save them.
 
 ## Command line
 
@@ -243,6 +271,7 @@ python run.py                 start and open the browser
 python run.py --port 9000     try port 9000 first
 python run.py --no-browser    do not open the browser
 python run.py --get-model small    download a Whisper model (Check my words) and stop
+python run.py --shortcut      Windows: put it in the Start menu, with its icon, and stop
 python -m sentence_lab        same as run.py
 ```
 
@@ -277,6 +306,8 @@ sentence-lab/
     ├── backups.py              automatic and manual backups, restore
     ├── transfer.py             export / import of databases and progress, reset progress
     ├── tts.py                  speech (Google / Edge), audio cache, background job
+    ├── extras.py               Settings > Programs and folders: downloads and places
+    ├── shortcut.py             the icon in the Start menu and on the desktop
     ├── speech.py               Check my words: keeps the Whisper process
     ├── whisper_worker.py       that process (optional, needs faster-whisper)
     ├── drill.py                MP3 drill: joins the clips to one file
@@ -286,12 +317,12 @@ sentence-lab/
         ├── handler.py          HTTP server
         ├── static_files.py     serves web/static safely
         ├── routes/             thin API modules: system, databases, sentences,
-        │                       importing, practice, audio, anki, drill, words, speech
+        │                       importing, practice, audio, anki, drill, words, speech, setup
         └── static/
             ├── index.html
             ├── css/            base, components, views, responsive, layout, theme-calm
             └── js/             util, state, lang, audio, ui, shell, audio_job, dashboard, practice_setup,
-                                practice_session, shadow_mic, shadow_words, shadow, library, drill, anki, words, import, settings, events, main
+                                practice_session, shadow_mic, shadow_words, shadow, practice_say, library, drill, anki, words, import, setup, settings, events, main
 ```
 
 Rules of the design: route modules only translate HTTP into function calls, all logic lives in the plain modules next to `config.py`, and each browser view is one JavaScript file that registers its own click and change handlers.

@@ -2,8 +2,9 @@
 /* Shadowing, "Check my words": Whisper (a program on this computer, see speech.py) writes down the recording, and that is compared
    with the sentence. Whisper gets only the sound, never the sentence, or it would "hear" what it expects.
    Needs: lang.js, ui.js; uses SH and P of shadow.js */
-const shModel = () => P.shModel || '';
-const shAsk = async (x, from, to, want) => (await api('speech/check', {method: 'POST', body: {model: shModel(), lang: LX.t, digits: /\p{N}/u.test(want), pcm: await shPcm(x, from, to)}})).text;
+/* the Whisper model for a language: the one picked in the list on this page, else the default of Settings; '' = the server chooses */
+const shPicked = {}, shModel = (lang = LX.t) => shPicked[lang] || P.models[lang] || '';
+const shAsk = async (x, from, to, want, lang = LX.t) => (await api('speech/check', {method: 'POST', body: {model: shModel(lang), lang, digits: /\p{N}/u.test(want), pcm: await shPcm(x, from, to)}})).text;
 /* a piece of a sound as base64 of 16 kHz 16-bit samples */
 async function shPcm(x, from, to) {
   const c = new OfflineAudioContext(1, Math.max(1, Math.ceil((to - from) * 16000)), 16000), n = c.createBufferSource(); n.buffer = x.buf; n.connect(c.destination); n.start(0, from, to - from);
@@ -12,9 +13,9 @@ async function shPcm(x, from, to) {
   return btoa(s);
 }
 /* loads the model in the background and fills the list; false = something is missing on this computer */
-async function shWarm() {
+async function shWarm(lang = LX.t) {
   try {
-    const d = await api('speech/warm', {method: 'POST', body: {model: shModel()}}), s = $('#shmodel');
+    const d = await api('speech/warm', {method: 'POST', body: {model: shModel(lang), lang}}), s = $('#shmodel');
     if (s) { s.innerHTML = d.models.map(m => `<option ${m === d.model ? 'selected' : ''}>${esc(m)}</option>`).join(''); s.hidden = d.models.length < 2; }
     return true;
   } catch { return false; }
@@ -23,11 +24,7 @@ async function shWarm() {
 async function shHelp() {
   let d; try { d = await api('speech'); } catch (e) { return toast(e.message, 'bad'); }
   if (d.package && d.models.length) return toast('Whisper could not be reached. Turn on “Check my words” again.', 'bad');
-  const py = `"${d.python}"`, cmd = t => `<pre class="cmd">${esc(t)}</pre>`;
-  return modal({title: 'Check my words needs Whisper', body: `<p>Whisper is a free program that writes down what you say. It runs on your own computer, so your voice is not sent to the internet. Everything else in Shadowing works without it.</p>
-    ${d.package ? '' : `<p>1. Install it: type this in a terminal.</p>${cmd(`${py} -m pip install faster-whisper`)}`}
-    ${d.models.length ? '' : `<p>${d.package ? '' : '2. '}Get a model: type one of these in the folder of the app. <b>small</b> (480 MB) is quick, <b>large-v3-turbo</b> (1.6 GB) hears better.</p>${cmd(`${py} run.py --get-model small`)}${cmd(`${py} run.py --get-model large-v3-turbo`)}<p class="hint">Or copy a folder with a faster-whisper model into ${esc(d.folder)}</p>`}
-    <p>Then turn on “Check my words” again.</p>`, actions: [{label: 'Close', cls: 'primary'}]});
+  return setupDialog('Whisper writes down what you say', 'Whisper is a free program that runs on your own computer, so your voice is not sent to the internet. It is used for “Check my words” in Shadowing and for answers you say. Install it, download one model, then try again.', ['whisper', 'models']);
 }
 
 /* Whisper mishears some words even in the speaker's voice. Those cannot be judged in yours: they are shown grey, not red.
@@ -94,16 +91,19 @@ function shDiff(heard, want) {
   }
   return out;
 }
+function shWordsHtml(words) {
+  const says = {good: 'Right', close: 'Nearly right', wrong: 'Wrong', unclear: 'Not judged', extra: 'Not in the sentence'};
+  const word = x => `<span class="shw ${x.t}" title="${says[x.t]}${x.h && x.t !== 'good' ? '. Heard: ' + esc(x.h) : x.t === 'wrong' ? ': not heard' : ''}"><b>${x.w ? esc(x.w) : '+'}</b>${x.t === 'good' ? '' : `<small>${x.h ? esc(x.h) : '–'}</small>`}</span>`;
+  return `<div class="shwant" ${tAttr()}>${words.map(word).join('')}</div>`;
+}
 function shShowWords() {
   const box = $('#shwords'), k = SH.words; if (!box) return;
   box.hidden = !k; if (!k) return;
   if (k.wait) return void (box.innerHTML = '<p class="muted shnote">Checking your words…</p>');
   if (k.error) return void (box.innerHTML = `<p class="muted shnote">Not checked: ${esc(k.error)}</p>`);
   const n = t => k.words.filter(x => x.t === t).length, good = n('good'), all = good + n('close') + n('wrong');
-  const says = {good: 'Right', close: 'Nearly right', wrong: 'Wrong', unclear: 'Not judged', extra: 'Not in the sentence'};
-  const word = x => `<span class="shw ${x.t}" title="${says[x.t]}${x.h && x.t !== 'good' ? '. Heard: ' + esc(x.h) : x.t === 'wrong' ? ': not heard' : ''}"><b>${x.w ? esc(x.w) : '+'}</b>${x.t === 'good' ? '' : `<small>${x.h ? esc(x.h) : '–'}</small>`}</span>`;
   const notes = [all && good === all && !n('extra') ? 'All words right' : all ? `${good} of ${all} words right` : '', n('unclear') ? 'Grey is not judged: Whisper misses it in the speaker’s voice too.' : ''].filter(Boolean);
-  box.innerHTML = `<div class="shwant" ${tAttr()}>${k.words.map(word).join('')}</div><p class="muted shnote">${notes.join(' · ')}</p>`;
+  box.innerHTML = `${shWordsHtml(k.words)}<p class="muted shnote">${notes.join(' · ')}</p>`;
 }
 Object.assign(CHG, {
   'sh-check': async el => {
@@ -111,5 +111,5 @@ Object.assign(CHG, {
     if (!el.checked) { SH.words = null; return shShowWords(); }
     if (SH.me) { if (await shWarm()) shCheckTake(); else shAhead(); } else shAhead();
   },
-  'sh-model': el => { P.shModel = el.value; savePrefs(); if (SH.me) shCheckTake(); else shAhead(); }
+  'sh-model': el => { shPicked[LX.t] = el.value; if (SH.me) shCheckTake(); else shAhead(); }
 });

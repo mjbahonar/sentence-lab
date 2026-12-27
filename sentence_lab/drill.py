@@ -5,6 +5,7 @@ The saved clips are MP3 already, so they are joined frame by frame without encod
 frames made here. That needs every clip in one format (24 kHz mono, what the voices give). ffmpeg is optional: with
 it, real recordings in another format can be used and a slow version can be played first.
 """
+import os
 import random
 import re
 import shutil
@@ -14,7 +15,7 @@ import sys
 import threading
 import time
 
-from . import languages, tts
+from . import languages, settings, tts
 from .anki import EXPORT_DIR
 from .errors import ApiError
 
@@ -87,7 +88,16 @@ def _id3(title, text, lang):
 
 
 def find_ffmpeg():
-    return shutil.which("ffmpeg")
+    """The one chosen in Settings, else the one of the system, else the one in the package imageio-ffmpeg; None = none."""
+    own = settings.get("ffmpeg")
+    found = own if own and os.path.isfile(own) else shutil.which("ffmpeg")
+    if not found:
+        try:
+            import imageio_ffmpeg
+            found = imageio_ffmpeg.get_ffmpeg_exe()
+        except Exception:
+            found = None
+    return found
 
 
 def _convert(data, tempo=1.0):

@@ -9,7 +9,8 @@ def status(req):
 
 @route("POST", r"/api/speech/warm")
 def warm(req):
-    return speech.warm(str(req.json().get("model") or ""))
+    b = req.json()
+    return speech.warm(str(b.get("model") or ""), str(b.get("lang") or ""))
 
 
 @route("POST", r"/api/speech/check")

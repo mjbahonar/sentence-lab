@@ -1,7 +1,6 @@
-from ... import database, languages, settings
+from ... import database, languages, settings, tts
 from ...config import DATA_DIR, VERSION
 from ...stats import get_stats
-from ...tts import HAS_EDGE
 from ..router import route
 
 
@@ -12,7 +11,7 @@ def ping(req):
 
 @route("GET", r"/api/info")
 def info(req):
-    return {"version": VERSION, "edge": HAS_EDGE, "dbs": database.list_dbs(), "languages": languages.table(), "data_dir": str(DATA_DIR)}
+    return {"version": VERSION, "edge": tts.HAS_EDGE, "dbs": database.list_dbs(), "languages": languages.table(), "data_dir": str(DATA_DIR)}
 
 
 @route("GET", r"/api/ui")

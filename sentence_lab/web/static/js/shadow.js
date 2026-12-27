@@ -16,8 +16,8 @@ function drawShadow(s) {
       <button class="btn sm ghost" data-act="sh-hide">${ic('eye', 16)} <span>${P.shHide ? 'Show text' : 'Hide text'}</span></button>
       <label class="shrate">Speed <select data-chg="sh-rate">${[...new Set([.6, .75, .9, 1, 1.15, +P.rate || 1])].sort().map(r => `<option value="${r}" ${r === (+P.rate || 1) ? 'selected' : ''}>${r}×</option>`).join('')}</select></label>
       <label class="shrate" title="Record several times in a row without touching anything">Rounds <select data-chg="pref" data-k="shRounds" data-num="1">${[1, 3, 5, 10].map(r => `<option value="${r}" ${r === (+P.shRounds || 1) ? 'selected' : ''}>${r}</option>`).join('')}</select></label></div>
-    <div class="shset">${[['shNext', 'Hands-free', 'After the rounds it goes on to the next sentence by itself'], ['shEnds', 'Auto-stop', 'The recording ends by itself about a second after you stop speaking']].map(([k, n, t]) => `<label class="switch shrate" title="${t}"><input type="checkbox" data-chg="pref" data-k="${k}" ${P[k] ? 'checked' : ''}> ${n}</label>`).join('')}
-      <label class="switch shrate" title="Whisper writes down what it heard: right words green, nearly right ones amber, wrong ones red (K)"><input type="checkbox" id="shcheck" data-chg="sh-check" ${P.shCheck ? 'checked' : ''}> Check my words</label><select id="shmodel" class="shmodel" data-chg="sh-model" aria-label="Whisper model" title="A larger model hears better but takes longer" hidden></select></div>
+    <div class="shset">${[...(shInline() ? [] : [['shNext', 'Hands-free', 'After the rounds it goes on to the next sentence by itself']]), ['shEnds', 'Auto-stop', 'The recording ends by itself about a second after you stop speaking']].map(([k, n, t]) => `<label class="switch shrate" title="${t}"><input type="checkbox" data-chg="pref" data-k="${k}" ${P[k] ? 'checked' : ''}> ${n}</label>`).join('')}
+      <label class="switch shrate" title="Whisper writes down what it heard: right words green, nearly right ones amber, wrong ones red (K)"><input type="checkbox" id="shcheck" data-chg="sh-check" ${P.shCheck ? 'checked' : ''}> Check my words</label><select id="shmodel" class="shmodel" data-chg="sh-model" aria-label="Whisper model" title="Until you close this page. The default for each language is in Settings." hidden></select></div>
     <div class="shrows">
       ${[['spk', 'Speaker', 'R'], ['me', 'You', 'M']].map(([k, n, key]) => `<div class="shrow ${k}"><button class="icon-btn" id="sh-${k}" data-act="sh-play" data-v="${k}" title="Play ${n === 'You' ? 'your voice' : 'the speaker'} (${key})" aria-label="Play ${n === 'You' ? 'your voice' : 'the speaker'}" ${k === 'me' ? 'disabled' : ''}>${ic('play', 18)}</button><b>${n}</b><span class="shwave"><canvas id="shw-${k}" role="img" aria-label="Sound wave" title="Click to play from here${k === 'spk' ? '; drag to practise only a part' : ''}"></canvas><i id="shh-${k}" hidden></i></span><span class="shdur" id="shd-${k}"></span></div>`).join('')}
       <div class="shtools"><div class="seg" id="shparts" role="group" aria-label="Which part" hidden>${[['', 'Whole'], ['a', 'First half'], ['b', 'Second half']].map(p => `<button data-act="sh-part" data-v="${p[0]}">${p[1]}</button>`).join('')}</div>
@@ -27,7 +27,7 @@ function drawShadow(s) {
     <div class="shctl"><button class="shrec" id="shrec" data-act="sh-rec">${ic('mic', 30)}</button><button class="btn" id="shboth" data-act="sh-both" disabled>${ic('headphones', 16)} Hear both <kbd>B</kbd></button></div>
     <p class="muted shmsg" id="shmsg" role="status"></p>
     <div class="grade"><button class="btn bad lg" data-act="grade" data-v="0">${ic('x', 18)} Not yet <kbd>2</kbd></button><button class="btn ok lg" data-act="grade" data-v="1">${ic('check', 18)} Got it <kbd>1</kbd></button></div>
-    <button class="btn ghost" data-act="skip">${ic('skip', 16)} Skip</button>`;
+    ${shInline() ? '<button class="btn ghost" data-act="sh-close">Back to the answer</button>' : `<button class="btn ghost" data-act="skip">${ic('skip', 16)} Skip</button>`}`;
   markWords($('#shadow')); shState('idle'); shDraw(); shDrag($('#shw-spk'));
   /* after a click on a switch or list the keys work again (Space = record), not the switch */
   const box = $('#shadow'); let mouse = false; box.onpointerdown = () => { mouse = true; }; box.onkeydown = () => { mouse = false; }; box.onchange = e => { if (mouse) e.target.blur(); };
@@ -79,7 +79,7 @@ function shPlace() {
   return all;
 }
 let shRaf = 0;
-const shDrawSoon = () => { shRaf = shRaf || requestAnimationFrame(() => { shRaf = 0; if ($('#shadow')) shDraw(); }); };
+const shDrawSoon = () => { shRaf = shRaf || requestAnimationFrame(() => { shRaf = 0; if ($('#shadow')) shDraw(); else if ($('#saywave')) sayDraw(); }); };
 function shDraw() {
   const all = shPlace(), line = P.shMelody !== false;
   for (const k of ['spk', 'me']) {
@@ -219,7 +219,8 @@ async function shPlay(what, at = null) {
 /* everything off: called when the card or the page changes. The microphone stays open a little for the next card. */
 function shStop() { SH.gen++; SH.turn = null; SH.off?.(true, true); if (MIC.now) micLater(); if (SH.src) shQuiet(); SH.state = 'idle'; SH.me = null; }
 const shRound = () => +P.shRounds > 1 ? `Round ${SH.round} of ${P.shRounds}. ` : '';
-const shAuto = () => +P.shRounds > 1 || !!P.shNext, shMore = () => SH.round < (+P.shRounds || 1) || !!P.shNext;
+const shNext = () => !!P.shNext && !shInline();                          /* after an answer there is no next sentence: it must be graded first */
+const shAuto = () => +P.shRounds > 1 || shNext(), shMore = () => SH.round < (+P.shRounds || 1) || shNext();
 /* one press: listen, speak, hear yourself; with Rounds again and again, with Hands-free also the next sentences */
 async function shRecord() {
   if (SH.state !== 'idle') return shOnce();
@@ -230,7 +231,7 @@ async function shRecord() {
     if (k?.wait) { shSay('Checking your words…'); await Promise.race([k.wait, sleep(20000)]); if (!mine()) return; shSay(shCompare()); }
     await sleep(k?.words ? 2500 : 500); if (!mine()) return;               /* time to read it */
     if (SH.round < (+P.shRounds || 1)) { SH.state = 'idle'; continue; }
-    if (!P.shNext) return shState('idle');
+    if (!shNext()) return shState('idle');
     if (SES.i + 1 >= SES.queue.length) { micLater(); return shState('idle', 'That was the last sentence.'); }
     SH.run = true; try { ACT.skip(); } finally { SH.run = false; } return;   /* the new card starts by itself (drawShadow) */
   }

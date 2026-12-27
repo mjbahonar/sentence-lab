@@ -10,7 +10,7 @@ document.addEventListener('click', e => {
   e.preventDefault();
   if (b.busy) return;                             /* a double click does not import, build or save twice */
   const r = ACT[b.dataset.act](b, e); if (!(r instanceof Promise)) return;
-  b.busy = !/^(sh-|voicetest)/.test(b.dataset.act);   /* these last as long as the sound, and a second click stops or repeats them */
+  b.busy = !/^(sh-|say$|voicetest)/.test(b.dataset.act);   /* these last as long as the sound, and a second click stops or repeats them */
   r.catch(err => toast(err.message, 'bad')).finally(() => { b.busy = false; });
 });
 document.addEventListener('change', e => {

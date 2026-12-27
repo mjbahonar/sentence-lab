@@ -45,7 +45,7 @@ function renderCard() {
   /* the mode is drawn once per card, so leaving the page and coming back shows the same question */
   const mode = SES.modeAt === SES.i && SES.cmode ? SES.cmode : ms.length ? ms[Math.floor(Math.random() * ms.length)] : 'dictation';
   const same = SES.modeAt === SES.i;
-  Object.assign(SES, {cmode: mode, modeAt: SES.i, revealed: false, t0: Date.now(), typed: '', hint: false});
+  Object.assign(SES, {cmode: mode, modeAt: SES.i, revealed: false, t0: Date.now(), typed: '', hint: false, heard: '', said: null});
   if (mode === 'cloze' && !(same && SES.gap)) SES.gap = clozePick(s);
   if (mode === 'order' && !(same && SES.order)) SES.order = orderTiles(s);
   if (!same) { if (mode !== 'cloze') SES.gap = null; if (mode !== 'order') SES.order = null; }
@@ -61,22 +61,27 @@ function renderCard() {
     order: `<span class="q-label">Put the words in the right order</span>${trOf(s) ? `<div class="q-en big" ${sAttr()}>${esc(trOf(s))}</div>` : ''}<div class="oline" id="oline" dir="${tDir()}"></div><div class="obank" id="obank" dir="${tDir()}"></div>`,
     shadow: '<div id="shadow" class="shadow"></div>'
   }[mode];
-  const wantInput = P.typeAnswer && !['read', 'cloze', 'order', 'shadow'].includes(mode), SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const wantInput = P.typeAnswer && !['read', 'cloze', 'order', 'shadow'].includes(mode), big = mode === 'translate' && sayCan(), small = !big && wantInput && sayCan();
   $('#view').innerHTML = `<div class="card pcard"><div class="pbar"><span class="chip">${MODES[mode].name}</span><div class="bar"><i style="width:${SES.i / total * 100}%"></i></div><b>${SES.i + 1} / ${total}</b><button class="icon-btn" data-act="quit" title="End session" aria-label="End session">${ic('x')}</button></div>
     <div class="pbody ${mode === 'shadow' ? 'tight' : ''}">${prompt}<div id="zone" style="display:${mode === 'shadow' ? 'none' : 'grid'};gap:14px;justify-items:center;width:100%">
-      ${wantInput ? `<div class="ansrow"><input class="input lg" id="ans" dir="auto" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${mode === 'listen' ? `Type the meaning${LX.s ? ` in ${sName()}` : ''} (optional)` : `Type the ${tName()} sentence`}">${SR ? `<button class="icon-btn" data-act="mic" title="Speak your answer" aria-label="Speak your answer">${ic('mic')}</button>` : ''}</div>` : ''}
+      ${big ? '<div class="sayrow"><canvas id="saywave" aria-hidden="true"></canvas><button class="shrec" id="say" data-act="say"></button></div>' : ''}
+      ${wantInput ? `<div class="ansrow"><input class="input lg" id="ans" dir="auto" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${mode === 'listen' ? `Type the meaning${LX.s ? ` in ${sName()}` : ''} (optional)` : `Type the ${tName()} sentence`}">${small ? '<canvas id="saywave" aria-hidden="true"></canvas><button class="icon-btn" id="say" data-act="say"></button>' : ''}</div>` : big ? `<div class="heard" id="heard" ${tAttr()}></div>` : ''}
+      ${big || small ? '<p class="muted saymsg"><span id="saymsg" role="status"></span> <button class="linkbtn" id="sayhelp" data-act="say-help" hidden>Better recognition</button></p>' : ''}
       <div id="hint"></div>
       <div class="acts">${mode !== 'read' ? `<button class="btn ghost" data-act="hint">${ic('bulb', 16)} Hint</button>` : ''}<button class="btn ghost" data-act="skip">${ic('skip', 16)} Skip</button><button class="btn primary lg" data-act="reveal">Show answer <kbd>${wantInput || mode === 'cloze' ? 'Enter' : 'Space'}</kbd></button></div></div></div>
     <div class="pfoot"><span class="row" style="gap:6px">${lvPill(s.level)}${s.tags.map(t => `<span class="chip">${esc(t)}</span>`).join('')}</span>
       <span class="row" style="gap:6px">${done ? `${ok} of ${done} right` : 'No answers yet'}<button class="icon-btn sm ${s.starred ? 'on' : ''}" data-act="star-cur" title="Star this sentence">${ic('star', 16)}</button></span></div></div>`;
   if (P.autoplay && (mode === 'listen' || mode === 'dictation' || mode === 'read')) AU.play(s.norwegian, LX.t, $('#bigplay'));
   if (mode === 'order') drawOrder();
+  if ($('#say')) sayReady(); else SAY.state = 'idle';
   if (mode === 'shadow') { SES.revealed = true; drawShadow(s); }
   ($('#ans') || $('#gap'))?.focus(); AU.prefetch(SES.queue[SES.i + 1]?.norwegian, LX.t); AU.prefetch(SES.queue[SES.i + 2]?.norwegian, LX.t);
 }
 function reveal() {
   if (!SES || SES.revealed || SES.done) return;
-  const s = cur(), mode = SES.cmode; SES.revealed = true; SES.ms = Date.now() - SES.t0; SES.typed = ($('#ans')?.value || '').trim();
+  if ((SAY.state === 'rec' || SAY.state === 'check') && !SAY.show) { SAY.show = true; return void SH.off?.(); }     /* first write down what is being said; pressed twice: do not wait */
+  if (SAY.state !== 'idle') { shStop(); SAY.state = 'idle'; } SAY.show = false;
+  const s = cur(), mode = SES.cmode; SES.revealed = true; SES.ms = Date.now() - SES.t0; SES.typed = ($('#ans')?.value ?? SES.heard ?? '').trim();
   let same = false, typedHtml = '';
   if (mode === 'cloze' && SES.gap) {
     const t = ($('#gap')?.value || '').trim(), w = SES.gap.w; SES.typed = t; same = !!t && normTxt(t) === normTxt(w);
@@ -89,6 +94,7 @@ function reveal() {
       typedHtml = `<div class="typed">You built: ${d.html}${d.missing.length ? `<div>Missing: ${d.missing.map(w => `<span class="w-miss">${esc(w)}</span>`).join(' ')}</div>` : ''}${same ? '<div class="verdict">Right order!</div>' : ''}</div>`; }
     else typedHtml = '<div class="typed">No words placed.</div>';
     $('#oline')?.classList.add(same ? 'ok' : 'bad');
+  } else if (SES.typed && SES.typed === SES.heard) { ({html: typedHtml, same} = sayResult(s, mode));
   } else if (SES.typed) {
     if (mode === 'translate' || mode === 'dictation') { const d = diffHtml(s.norwegian, SES.typed); same = d.same;
       typedHtml = `<div class="typed">You wrote: ${d.html}${d.missing.length ? `<div>Missing: ${d.missing.map(w => `<span class="w-miss">${esc(w)}</span>`).join(' ')}</div>` : ''}${same ? '<div class="verdict">Exact match</div>' : ''}</div>`; }
@@ -98,6 +104,7 @@ function reveal() {
       <div class="arow"><span class="tag">${tag(LX.t)}</span><span class="t" ${tAttr()}>${nwords(s.norwegian)}</span><button class="icon-btn" data-play="${esc(s.norwegian)}" data-lang="${LX.t}" title="Play ${tName()}" aria-label="Play ${tName()}">${ic('volume')}</button></div>
       ${trOf(s) ? `<div class="arow"><span class="tag">${tag(LX.s)}</span><span class="t en" ${sAttr()}>${esc(s.english)}</span><button class="icon-btn" data-play="${esc(s.english)}" data-lang="${LX.s}" title="Play ${sName()}" aria-label="Play ${sName()}">${ic('volume')}</button></div>` : ''}
       ${s.notes ? `<div class="muted" dir="auto">${esc(s.notes)}</div>` : ''}${typedHtml}</div>
+    <button class="btn" data-act="sh-open" title="Repeat this sentence after the speaker and compare (P)">${ic('wave', 16)} Shadow this sentence <kbd>P</kbd></button>
     <div class="grade"><button class="btn bad lg" data-act="grade" data-v="0">${ic('x', 18)} Not yet <kbd>2</kbd></button><button class="btn ok lg ${same ? 'suggest' : ''}" data-act="grade" data-v="1">${ic('check', 18)} Got it <kbd>1</kbd></button></div>
     <span class="muted kbd-tip">Tip: ${dictOn() ? 'click a word to look it up. ' : ''}<kbd>R</kbd> replays the ${tName()}${LX.s ? `, <kbd>E</kbd> plays ${sName()}` : ''}</span>`;
   markWords($('#zone'));
@@ -105,7 +112,7 @@ function reveal() {
 }
 async function grade(ok) {
   if (!SES || !SES.revealed || SES.busy) return; const ses = SES, s = cur(); ses.busy = true;
-  if (SES.cmode === 'shadow') { SES.ms = Date.now() - SES.t0; shStop(); }
+  if (SES.cmode === 'shadow') { SES.ms = Date.now() - SES.t0; } shStop();
   try {
     await api('attempt', {method: 'POST', body: {id: s.id, correct: ok, mode: SES.cmode, ms: SES.ms, answer: SES.typed}});
     if (SES !== ses) return;                                                /* another session or database meanwhile */
@@ -142,10 +149,7 @@ Object.assign(ACT, {
   quit: async () => { shStop(); if (SES.results.length && !await confirmBox('End session', 'Your answers so far are already saved.', 'End session')) return; if (SES.results.length) { SES.done = true; renderSummary(); } else { SES = null; micOff(); renderSetup(); } },
   newsession: () => { SES = null; renderSetup(); },
   redomissed: () => { const last = new Map(); SES.results.forEach(x => last.set(x.s.id, x)); const rows = [...last.values()].filter(x => !x.ok).map(x => x.s); beginSession(rows, SES.modes, SES.word); },
-  'star-cur': async b => { const s = cur(); s.starred = s.starred ? 0 : 1; await api('sentences/' + s.id, {method: 'PUT', body: {starred: !!s.starred}}); b.classList.toggle('on', !!s.starred); },
-  mic: b => { const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return; const rec = new SR(); rec.lang = LX.info(SES.cmode === 'listen' && LX.s ? LX.s : LX.t).locale; rec.interimResults = true;
-    b.classList.add('playing'); rec.onresult = e => { const a = $('#ans'); if (a) a.value = [...e.results].map(r => r[0].transcript).join(' '); }; rec.onend = () => b.classList.remove('playing');
-    rec.onerror = e => { b.classList.remove('playing'); const m = {'not-allowed': 'The browser may not use the microphone. Allow it next to the address.', network: 'Speaking an answer needs an internet connection in this browser.', 'audio-capture': 'No microphone was found.', 'no-speech': 'Nothing was heard.'}[e.error]; if (m) toast(m, 'bad'); }; rec.start(); }
+  'star-cur': async b => { const s = cur(); s.starred = s.starred ? 0 : 1; await api('sentences/' + s.id, {method: 'PUT', body: {starred: !!s.starred}}); b.classList.toggle('on', !!s.starred); }
 });
 
 let tabbed = false;                      /* moving with Tab, not with the mouse */
@@ -158,12 +162,15 @@ document.addEventListener('keydown', e => {
   if ((e.key === ' ' || e.key === 'Enter') && tabbed && document.activeElement.matches('button,a,summary')) return;   /* chosen with Tab: press that button */
   const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
   if (!typing && SES.cmode === 'order' && !SES.revealed && e.key === 'Backspace' && SES.order.line.length) { e.preventDefault(); SES.order.bank.push(SES.order.line.pop()); return drawOrder(); }
+  if (e.key === ' ' && document.activeElement.id === 'ans' && !$('#ans').value && $('#say')) { e.preventDefault(); if (!e.repeat) say(); return; }      /* an answer never begins with a space */
   if (typing) { if (e.key === 'Enter' && !SES.revealed) { e.preventDefault(); reveal(); } return; }
   const k = e.key.toLowerCase(), s = cur();
-  if (SES.cmode === 'shadow' && shKey(k)) return e.preventDefault();
+  if ($('#shadow') && k === 'escape' && shInline()) return shClose();
+  if ($('#shadow') && shKey(k)) return e.preventDefault();
   if (k === ' ' || k === 'enter') { e.preventDefault(); if (!SES.revealed) reveal(); else AU.play(s.norwegian, LX.t); }
   else if (SES.revealed && (k === '1' || k === 'arrowright')) grade(true);
   else if (SES.revealed && (k === '2' || k === 'arrowleft')) grade(false);
   else if (k === 'r') AU.play(s.norwegian, LX.t); else if (k === 'e' && trOf(s)) AU.play(s.english, LX.s);
   else if (k === 's') $('[data-act=star-cur]')?.click(); else if (k === 'h' && !SES.revealed) ACT.hint();
+  else if (k === 'v' && !SES.revealed) say(); else if (k === 'p') shOpen();
 });

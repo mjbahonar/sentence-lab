@@ -20,7 +20,7 @@ from unittest import mock
 
 from harness import _TMP, CSV, AppCase
 
-from sentence_lab import config, dictionary, importer, launcher
+from sentence_lab import config, dictionary, importer, launcher, shortcut
 
 
 def make_xlsx(rows):
@@ -668,6 +668,24 @@ class AppTest(AppCase):
         self.assertEqual(self.call("ui", "POST", {"prefs": {"skin": "calm", "theme": "dark"}, "evil": 1})[0], 200)
         self.assertEqual(self.call("ui", "POST", {"db": "X"})[0], 200)
         self.assertEqual(self.call("ui")[1], {"prefs": {"skin": "calm", "theme": "dark"}, "db": "X"})
+
+    def test_second_start_opens_the_running_app(self):
+        port = self.port
+        self.assertEqual(launcher.running_url(port), "http://127.0.0.1:%d/" % port)
+        with mock.patch.object(launcher, "VERSION", "0.1"):         # an older one still runs after an update: start the new one
+            self.assertIsNone(launcher.running_url(port))
+        with mock.patch.object(launcher.webbrowser, "open") as show, mock.patch.object(launcher, "Server") as server:
+            launcher.main(["--port", str(port)])
+        show.assert_called_once()
+        server.assert_not_called()
+
+    @unittest.skipUnless(os.name == "nt", "Windows only")
+    def test_shortcut_has_the_icon(self):
+        with tempfile.TemporaryDirectory() as d:
+            made = shortcut.create([d])
+            self.assertEqual([Path(p).name for p in made], ["Sentence Lab.lnk"])
+            self.assertIn("icon.ico".encode("utf-16-le"), Path(made[0]).read_bytes())
+        self.assertEqual(shortcut.ICON.read_bytes()[:4], b"\x00\x00\x01\x00")
 
     def test_find_free_port_skips_busy_ports(self):
         s = socket.socket()

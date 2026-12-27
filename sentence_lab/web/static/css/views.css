@@ -316,6 +316,22 @@ pre.cmd{margin:6px 0;padding:9px 12px;border-radius:9px;background:var(--fill);f
 .shmsg{font-size:14px;min-height:22px;max-width:70ch}
 @media (max-width:640px){.shrow{grid-template-columns:auto 52px minmax(0,1fr) 38px;gap:8px}.shctl{gap:10px}.shctl kbd{display:none}.shadow{gap:11px}.shrec{width:64px;height:64px}.shset{gap:6px 10px}.shtools .seg button{padding:5px 8px;font-size:13px}.shtools .btn{padding-left:7px;padding-right:7px}.langchip{display:none}}
 
+/* an answer that is spoken, and Shadowing after an answer */
+.sayrow{position:relative;display:grid;place-items:center;width:min(560px,100%)}
+.sayrow #say{position:relative}
+#saywave{position:absolute;left:0;top:0;width:100%;height:100%;color:var(--rorbu);opacity:0;pointer-events:none;transition:opacity .15s}
+#saywave.on{opacity:1}
+.ansrow{position:relative}
+.ansrow #saywave{right:52px;width:calc(100% - 52px);border-radius:10px;background:var(--fill)}
+.pbody>[hidden],.saymsg [hidden]{display:none!important}
+.saymsg{margin:0;font-size:14px;min-height:21px;max-width:60ch}
+.saymsg .w-extra{color:var(--rorbu)}
+.linkbtn{border:0;background:none;padding:0;font:inherit;color:var(--fjord);text-decoration:underline;cursor:pointer}
+.icon-btn#say.on{background:var(--rorbu);color:var(--paper)}
+.icon-btn#say.wait{opacity:.5}
+.heard{font-size:20px;font-weight:600}.heard:empty{display:none}
+.saidbox{display:grid;gap:8px}.saidbox .shwant{justify-content:flex-start}
+
 /* MP3 drill */
 .drill{display:grid;gap:16px}
 .drgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
@@ -325,3 +341,16 @@ pre.cmd{margin:6px 0;padding:9px 12px;border-radius:9px;background:var(--fill);f
 .drdone>.ic{color:var(--birch)}
 .drdone audio{width:min(100%,460px)}
 .drdone .bar{width:min(100%,420px)}
+
+/* Programs and folders (setup.js) */
+.surow{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line)}
+.setupbox>.surow:first-child{border-top:0}
+.surow.sub{padding:6px 0 6px 18px;border-top:0}
+.sutext{flex:1;min-width:0}.sutext p{margin:3px 0 0}.sutext code{overflow-wrap:anywhere}
+.subtns{flex:none;gap:8px;justify-content:flex-end}
+.subad{color:var(--rorbu)}
+.suprog{display:grid;gap:4px;margin-top:8px;max-width:440px}.suprog .hint{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar.go>i{animation:sugo 1.4s ease-in-out infinite alternate}
+@keyframes sugo{from{margin-left:0}to{margin-left:70%}}
+@media (prefers-reduced-motion:reduce){.bar.go>i{animation:none}}
+@media (max-width:640px){.surow{flex-direction:column;gap:8px}.subtns{justify-content:flex-start}}

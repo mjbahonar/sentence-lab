@@ -1,9 +1,6 @@
-# Sentence Lab runs on the Python standard library alone (Python 3.8 or newer).
-# Nothing below is required. Install it for natural voices:
-#
-#     pip install -r requirements.txt
-#
-# The free neural voices of Microsoft Edge, in 76 languages. Without it the app uses Google Translate speech.
-edge-tts>=6.1
+# Sentence Lab itself needs only Python 3.8 or newer. These free packages add to it. The app installs them by itself
+# on the first start, or later in Settings > Programs and folders. By hand:  pip install -r requirements.txt
 
-# "Check my words" in Shadowing needs Whisper (see the README): pip install faster-whisper
+edge-tts>=6.1        # natural voices (Microsoft Edge) in 76 languages; without it: Google Translate speech
+faster-whisper>=1.0  # Check my words and spoken answers; also needs a model (see the README)
+imageio-ffmpeg       # brings ffmpeg, for slow playback and own recordings in the MP3 drill; not needed if ffmpeg is installed

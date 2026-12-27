@@ -10,12 +10,20 @@ from . import database, languages
 from .config import AUDIO_DIR, EDGE_EN, RECORDINGS_DIR
 from .errors import ApiError
 
-try:  # optional: pip install edge-tts
-    import edge_tts  # type: ignore
-    HAS_EDGE = True
-except Exception:  # pragma: no cover - depends on the environment
-    edge_tts = None
-    HAS_EDGE = False
+edge_tts, HAS_EDGE = None, False
+
+
+def load_edge():
+    """edge-tts is optional; extras.py calls this again after installing it. Always read tts.HAS_EDGE, never import the name."""
+    global edge_tts, HAS_EDGE
+    try:
+        import edge_tts as module  # type: ignore
+        edge_tts, HAS_EDGE = module, True
+    except Exception:  # pragma: no cover - depends on the environment
+        edge_tts, HAS_EDGE = None, False
+
+
+load_edge()
 
 
 def sound_id(lang, engine="auto", voice="pernille"):
@@ -173,8 +181,7 @@ def _make(text, lang, engine, voice):
     if languages.google(lang):
         order.append("google")
     if not order:
-        raise ApiError(502, "There is no online voice for %s%s." % (languages.name(lang), " without edge-tts: run “pip install edge-tts” "
-                       "and start the app again" if languages.voice_for(lang) else ". You can still practise by reading"))
+        raise ApiError(502, "There is no online voice for %s%s." % (languages.name(lang), " without edge-tts. Install Natural voices in Settings > Programs and folders" if languages.voice_for(lang) else ". You can still practise by reading"))
     data, errs = None, []
     for eng in order:
         try:
