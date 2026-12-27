@@ -2,6 +2,7 @@
 /* Toasts and dialogs.
    Needs: util.js */
 function toast(msg, type = '') {
+  $$('#toasts .toast').forEach(x => { if (x.textContent === msg) x.remove(); });   // the same message once, not a pile
   const t = document.createElement('div'); t.className = 'toast ' + type; t.textContent = msg; $('#toasts').appendChild(t);
   setTimeout(() => t.classList.add('out'), 3400); setTimeout(() => t.remove(), 3900);
 }

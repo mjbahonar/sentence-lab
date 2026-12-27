@@ -32,11 +32,11 @@ const AU = {
       u.onend = u.onerror = () => res(); speechSynthesis.cancel(); speechSynthesis.speak(u);
     });
   },
-  /* a recording from the dictionary (or any audio URL) */
-  async url(src, btn, rate = +P.rate || 1) {
-    this.stop(); btn?.classList.add('playing');
+  /* a recording from the dictionary (or any audio URL); say: Norwegian text for the computer voice when it is missing */
+  async url(src, btn, say = '', rate = +P.rate || 1) {
+    this.stop(); const gen = this.gen; btn?.classList.add('playing');
     try { await new Promise((res, rej) => { const a = new Audio(src); a.playbackRate = rate; this.el = a; a.onended = a.onpause = () => res(); a.onerror = () => rej(new Error('audio')); a.play().catch(rej); }); }
-    catch { toast('This recording could not be played.', 'bad'); }
+    catch { if (gen !== this.gen) return; if (say) return this.play(say, 'no', btn); toast('This recording could not be played.', 'bad'); }
     btn?.classList.remove('playing');
   },
   prefetch(text, lang) { if (text && lang && P.engine !== 'browser') fetch(this.src(text, lang)).catch(() => {}); }

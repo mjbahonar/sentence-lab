@@ -103,7 +103,7 @@ async function setWords(items, status) {
 /* the dictionary's recording plays inside a table */
 document.addEventListener('click', e => {
   const b = e.target.closest('.wd-say'); if (!b) return; const w = b.closest('[data-e]'); if (!w) return;
-  e.preventDefault(); AU.url(dsound(w.dataset.f, w.dataset.e, b.dataset.snd), b);
+  e.preventDefault(); AU.url(dsound(w.dataset.f, w.dataset.e, b.dataset.snd), b, (b.closest('td, th')?.textContent || '').trim());
 });
 
 /* ---------- Words view ---------- */
@@ -232,8 +232,8 @@ Object.assign(ACT, {
   wback: () => { W.card = W.back.pop(); drawWord(); },
   wpick: b => { W.card.i = +b.dataset.i; drawWord(); },
   wfa: () => { P.fa = !P.fa; savePrefs(); if ($('#wcard')) drawWord(); if (S.view === 'words' && W.vocab) drawWords(true); $$('.fa-t').forEach(x => x.classList.toggle('on', P.fa)); },
-  wsay: b => { const L = W.card.data.lemmas[W.card.i]; if (L.sound) AU.url(dsound(L.sound.f, L.sound.e, L.sound.n), b); else AU.play(L.headword, 'no', b); },
-  wsayrow: b => { const w = wRow(b.dataset.k); if (!w) return; if (w.sound) AU.url(dsound(w.sound.f, w.sound.e, w.sound.n), b); else AU.play(w.headword, 'no', b); },
+  wsay: b => { const L = W.card.data.lemmas[W.card.i]; if (L.sound) AU.url(dsound(L.sound.f, L.sound.e, L.sound.n), b, L.headword); else AU.play(L.headword, 'no', b); },
+  wsayrow: b => { const w = wRow(b.dataset.k); if (!w) return; if (w.sound) AU.url(dsound(w.sound.f, w.sound.e, w.sound.n), b, w.headword); else AU.play(w.headword, 'no', b); },
   wstatus: async b => { const L = W.card.data.lemmas[W.card.i], st = L.status === b.dataset.st ? '' : b.dataset.st;
     await setWords([wItem(L)], st); L.status = st; drawWord();
     toast(st === 'learning' ? `“${L.headword}” is in your words to learn` : st === 'known' ? `“${L.headword}” marked as known` : `“${L.headword}” removed from My words`, 'ok'); },

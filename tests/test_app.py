@@ -574,6 +574,20 @@ class AppTest(AppCase):
         self.assertEqual(gaa["used"]["total"], 2)
         with urllib.request.urlopen("%s/api/dict/sound?%s" % (self.base, urllib.parse.urlencode(gaa["sound"]))) as r:
             self.assertEqual(r.read(), b"ID3-gaa")
+        # the dictionary replaces its recordings under new names and keeps id and saved_at: the saved copy must not be used
+        import zlib
+        old, new = gaa["sound"]["n"], "lexin_real_gå.mp3"
+        con = sqlite3.connect(str(folder / "dictionaries+Lexin.sqlite3"))
+        page = zlib.decompress(con.execute("SELECT html FROM entries WHERE id=?", (gaa["sound"]["e"],)).fetchone()[0]).decode()
+        con.execute("UPDATE entries SET html=? WHERE id=?", (zlib.compress(page.replace(old, new).encode()), gaa["sound"]["e"]))
+        con.execute("UPDATE entry_media SET filename=? WHERE filename=?", (new, old))
+        con.commit()
+        con.close()
+        again = self.call("dict/word", db="Ord", w="gikk")[1]["lemmas"][0]
+        self.assertEqual(again["sound"]["n"], new)
+        self.assertIn(new, again["tables"][0])
+        with urllib.request.urlopen("%s/api/dict/sound?%s" % (self.base, urllib.parse.urlencode(again["sound"]))) as r:
+            self.assertEqual(r.read(), b"ID3-gaa")
         hus = self.call("dict/word", db="Ord", w="huset")[1]["lemmas"]
         self.assertEqual([(l["headword"], l["article"], l["cls_en"]) for l in hus], [("hus", "et", "noun"), ("huse", "", "verb")])
         self.assertEqual(hus[0]["pron"], "/hu:s/")

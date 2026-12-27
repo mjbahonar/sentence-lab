@@ -12,6 +12,7 @@ recorded pronunciation of each form).
 import collections
 import html
 import json
+import os
 import re
 import sqlite3
 import threading
@@ -70,6 +71,18 @@ def folder():
 
 class _Con(sqlite3.Connection):
     fname = ""                                  # the dictionary file name, part of the entry cache key
+    stamp = ()                                  # changes when the file is written: entries in memory are read again
+
+
+def _stamp(path):
+    out = []
+    for p in (str(path), str(path) + "-wal"):   # new data can sit in the -wal file for a while
+        try:
+            st = os.stat(p)
+            out.append((st.st_size, st.st_mtime_ns))
+        except OSError:
+            out.append(None)
+    return tuple(out)
 
 
 @contextmanager
@@ -77,7 +90,7 @@ def _open(path):
     try:
         con = sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True, timeout=2,
                               check_same_thread=False, factory=_Con)
-        con.fname = Path(path).name
+        con.fname, con.stamp = Path(path).name, _stamp(path)
     except sqlite3.Error as e:
         raise ApiError(503, "The dictionary file could not be opened: %s" % e)
     try:
@@ -405,7 +418,7 @@ CACHE_SIZE = 8000
 # Parsing Lexin's HTML is slow (about 10 ms an entry), so parsed entries are also kept on disk in
 # DATA_DIR/dict_cache.sqlite3 (our own file, never the dictionary). An entry is parsed again when
 # Anki Card Generator saves it again (saved_at changes) or when PARSE_VERSION changes.
-PARSE_VERSION = 1
+PARSE_VERSION = 2
 CACHE_FILE = DATA_DIR / "dict_cache.sqlite3"
 _PC = {"con": None, "path": None}
 _PLOCK = threading.Lock()
@@ -436,23 +449,22 @@ def close_cache():
 
 
 def _entry(db, eid):
-    k = (db.fname, eid)
+    k, mem = (db.fname, eid), (db.fname, db.stamp, eid)
     with _CLOCK:
-        if k in _CACHE:
-            _CACHE.move_to_end(k)
-            return _CACHE[k]
+        if mem in _CACHE:
+            _CACHE.move_to_end(mem)
+            return _CACHE[mem]
     e, saved = None, None
-    r = db.execute("SELECT saved_at FROM entries WHERE id=?", (eid,)).fetchone()
+    r = db.execute("SELECT html FROM entries WHERE id=?", (eid,)).fetchone()
     if r:
-        saved = str(r[0])
+        saved = "%d-%08x" % (len(r[0]), zlib.crc32(r[0]))    # the page itself: saved_at stays the same when recordings are replaced
         with _PLOCK:
             pc = _pcache()
             hit = pc and pc.execute("SELECT data FROM entry WHERE file=? AND id=? AND saved=?", k + (saved,)).fetchone()
         if hit:
             e = json.loads(hit[0])
         else:
-            row = db.execute("SELECT html FROM entries WHERE id=?", (eid,)).fetchone()
-            e = parse_entry(zlib.decompress(row[0]).decode("utf-8", "replace")) if row else None
+            e = parse_entry(zlib.decompress(r[0]).decode("utf-8", "replace"))
             if e is not None:
                 with _PLOCK:
                     pc = _pcache()
@@ -463,7 +475,7 @@ def _entry(db, eid):
                         except sqlite3.Error:
                             pass
     with _CLOCK:
-        _CACHE[k] = e
+        _CACHE[mem] = e
         while len(_CACHE) > CACHE_SIZE:
             _CACHE.popitem(last=False)
     return e
