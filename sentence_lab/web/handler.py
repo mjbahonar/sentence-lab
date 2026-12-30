@@ -59,6 +59,9 @@ class Handler(BaseHTTPRequestHandler):
         query = {k: v[-1] for k, v in urllib.parse.parse_qs(url.query, keep_blank_values=True).items()}
         length = int(self.headers.get("Content-Length") or 0)
         if length > MAX_BODY:
+            while length > 0:           # read it all, or the browser shows "Failed to fetch" and not this message
+                part = self.rfile.read(min(length, 1 << 20))
+                length = length - len(part) if part else 0
             return self._json({"error": "File is too large."}, 413)
         body = self.rfile.read(length) if length else b""
         if method == "GET":

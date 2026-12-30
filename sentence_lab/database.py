@@ -85,6 +85,9 @@ CREATE TABLE IF NOT EXISTS word_choice(
 """
 
 
+BUSY = "The database is busy (audio is being made?). Try again in a moment."
+
+
 def safe_name(name):
     return re.sub(r"[^\w\- ]", "", str(name or ""), flags=re.UNICODE).strip()[:40]
 
@@ -166,7 +169,19 @@ def delete_db(name):
     p = db_path(name)
     if not p.exists():
         raise ApiError(404, "Database not found")
-    p.unlink()
+    try:
+        p.unlink()
+    except PermissionError:             # Windows: open files cannot be deleted or renamed
+        raise ApiError(409, BUSY)
+
+
+def anki_db(name):
+    """The name this database has in the ids of its Anki notes: the first one, so a rename makes no duplicates in Anki."""
+    if not name or not db_path(name).exists():
+        return name or ""
+    with session(name) as con:
+        r = con.execute("SELECT value FROM meta WHERE key='anki_db'").fetchone()
+    return r[0] if r else name
 
 
 def rename_db(name, new):
@@ -175,7 +190,15 @@ def rename_db(name, new):
         raise ApiError(404, "Database not found")
     if dst.exists() and not os.path.samefile(src, dst):
         raise ApiError(409, "That name is already used.")
-    src.rename(dst)
+    old = src.resolve().stem            # as it is written on the disk
+    try:
+        with session(name) as con:
+            con.execute("INSERT OR IGNORE INTO meta(key, value) VALUES('anki_db', ?)", (old,))
+        src.rename(dst)
+    except (PermissionError, sqlite3.OperationalError):
+        raise ApiError(409, BUSY)
+    from . import backups
+    backups.rename(old, dst.stem)
     return dst.stem
 
 

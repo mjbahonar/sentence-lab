@@ -64,6 +64,9 @@ def backup_loop():
 
 
 def main(argv=None):
+    for out in (sys.stdout, sys.stderr):          # a folder name in another alphabet must not stop the start
+        if hasattr(out, "reconfigure"):
+            out.reconfigure(errors="replace")
     ap = argparse.ArgumentParser(description="Sentence Lab - learn any language with sentences, in your browser")
     ap.add_argument("--port", type=int, default=DEFAULT_PORT, help="first port to try (default %(default)s)")
     ap.add_argument("--no-browser", action="store_true", help="do not open the browser automatically")

@@ -23,6 +23,7 @@ from pathlib import Path
 
 from . import languages, tts
 from .config import DATA_DIR
+from .database import anki_db
 from .errors import ApiError
 
 EXPORT_DIR = DATA_DIR / "exports"
@@ -487,11 +488,11 @@ def build_apkg(rows, opts, media):
         return "[sound:%s]" % name
 
     decks = {opts["name"]: did}      # full deck name -> id
-    notes, cards = [], []
+    notes, cards, home = [], [], anki_db(opts.get("db"))
     for i, r in enumerate(rows):
         vals = note_values(r, opts, sound)
         nid = ms + i
-        guid = "nt" + hashlib.sha1(("%s|%s|%s" % (did, opts.get("db", ""), r["id"])).encode("utf-8")).hexdigest()[:18]
+        guid = "nt" + hashlib.sha1(("%s|%s|%s" % (did, home, r["id"])).encode("utf-8")).hexdigest()[:18]
         tags = _tags(r)
         anki_tags = " ".join([kind.tag] + [_anki_tag(t) for t in tags] + (["level_%s" % r["level"]] if r.get("level") else []))
         notes.append((nid, guid, kind.id, now, -1, " %s " % anki_tags, "\x1f".join(vals[f] for f in kind.fields),

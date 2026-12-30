@@ -81,12 +81,17 @@ def import_db(filename, data, name=None):
             ok, has = False, None
         if not ok or not has:
             raise ApiError(400, "That file is damaged or is not a Sentence Lab database.")
-        c = backups.connect_path(tmp)      # brings an older file up to the current schema
-        c.close()
         final, n = base, 2
         while db_path(final).exists():
             final = safe_name("%s %d" % (base[:36], n))
             n += 1
+        c = backups.connect_path(tmp)      # brings an older file up to the current schema
+        try:
+            if final != base:              # a second copy next to the first: its Anki notes are its own
+                c.execute("DELETE FROM meta WHERE key='anki_db'")
+                c.commit()
+        finally:
+            c.close()
         os.replace(str(tmp), str(db_path(final)))
         return final
     finally:

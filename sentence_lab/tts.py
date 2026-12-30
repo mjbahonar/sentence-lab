@@ -202,7 +202,7 @@ RETRY_WAIT = 1.0        # seconds before the second try of one text
 MAX_STREAK = 5          # failures in a row that stop the job (no internet)
 _JOB_GUARD = threading.Lock()
 _QUEUE, _QUEUED, _FAILED = [], set(), []    # waiting items; keys queued in this run; items that failed
-AJOB = {"running": False, "cancel": False, "db": "", "done": 0, "total": 0, "failed": 0, "message": "",
+AJOB = {"run": 0, "running": False, "cancel": False, "db": "", "done": 0, "total": 0, "failed": 0, "message": "",
         "langs": {}, "current": None, "stopped": "", "started": 0, "ended": 0}
 
 
@@ -223,7 +223,7 @@ def run_audio_job():
                 del _QUEUE[:]
                 AJOB.update(running=False, current=None, ended=time.time())
                 return
-            item = _QUEUE.pop(0)
+            item, run = _QUEUE.pop(0), AJOB["run"]
             db, text, lang, engine, voice = item
             AJOB["db"], AJOB["current"] = db, {"text": text, "lang": lang}
         error = None
@@ -238,6 +238,9 @@ def run_audio_job():
                     break
                 time.sleep(RETRY_WAIT)
         with _JOB_GUARD:
+            if run != AJOB["run"]:                  # stopped and started again meanwhile: not part of the new job
+                streak = 0
+                continue
             n = _job_lang(lang)
             if error is None:
                 streak = 0
@@ -279,15 +282,16 @@ def start_job(db, items, engine="auto", voice="pernille"):
 def _enqueue(items):
     added = {}
     with _JOB_GUARD:
-        new = not AJOB["running"]
+        running = AJOB["running"]
+        new = not running or AJOB["cancel"]         # stopped, but its last sentence is still being made: start afresh
         if new:
             _QUEUED.clear()
         items = [i for i in items if i not in _QUEUED]
         if not items:
             return added
         if new:
-            del _FAILED[:]
-            AJOB.update(running=True, cancel=False, db=items[0][0], done=0, total=0, failed=0, message="", langs={},
+            del _FAILED[:], _QUEUE[:]
+            AJOB.update(run=AJOB["run"] + 1, running=True, cancel=False, db=items[0][0], done=0, total=0, failed=0, message="", langs={},
                         current=None, stopped="", started=time.time(), ended=0)
         for i in items:
             _QUEUED.add(i)
@@ -295,7 +299,7 @@ def _enqueue(items):
             _job_lang(i[2])["total"] += 1
             added[i[2]] = added.get(i[2], 0) + 1
         AJOB["total"] += len(items)
-        if new:
+        if not running:
             threading.Thread(target=run_audio_job, daemon=True).start()
     return added
 

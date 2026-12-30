@@ -13,7 +13,7 @@ from pathlib import Path
 
 from . import settings
 from .config import BACKUP_DIR, DB_DIR
-from .database import db_path, safe_name
+from .database import BUSY, db_path, safe_name
 from .errors import ApiError
 
 EVERY = ("day", "week", "off")
@@ -124,6 +124,28 @@ def backup_all(today=None, every=None, keep=None):
     return made
 
 
+def rename(old, new):
+    """The backups follow a renamed database. Backups that are already there under the new name stay."""
+    src, dst = BACKUP_DIR / old, BACKUP_DIR / new
+    if not src.is_dir():
+        return
+    try:
+        dst.mkdir(parents=True, exist_ok=True)
+        for f in list(src.glob("*.db")):
+            if not f.name.lower().startswith(old.lower()):
+                continue
+            stem, n = new + f.stem[len(old):], 2
+            to = dst / (stem + ".db")
+            while to.exists() and not os.path.samefile(f, to):
+                to = dst / ("%s-%d.db" % (stem, n))
+                n += 1
+            f.rename(to)
+        if not os.path.samefile(src, dst):
+            src.rmdir()
+    except OSError:
+        pass                            # a file in use or left over: the database itself is renamed
+
+
 def listing(name):
     folder = BACKUP_DIR / safe_name(name)
     out = []
@@ -165,6 +187,8 @@ def restore(name, file):
     try:
         c.execute("ATTACH DATABASE ? AS cur", (str(cur),))
         c.execute("INSERT OR IGNORE INTO audio SELECT * FROM cur.audio WHERE kind='tts'")
+        c.execute("DELETE FROM meta WHERE key='anki_db'")            # who the Anki notes belong to does not go back
+        c.execute("INSERT INTO meta SELECT * FROM cur.meta WHERE key='anki_db'")
         c.commit()
         c.execute("DETACH DATABASE cur")
     finally:
@@ -173,7 +197,7 @@ def restore(name, file):
         os.replace(str(tmp), str(cur))
     except OSError:
         tmp.unlink(missing_ok=True)
-        raise ApiError(409, "The database is busy (audio is being made?). Try again in a moment.")
+        raise ApiError(409, BUSY)
     return {"restored": file, "safety": safety.name}
 
 

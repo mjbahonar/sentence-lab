@@ -298,7 +298,7 @@ Object.assign(CHG, {
   akfmt: el => { const f = A.form.settings.formats.filter(x => x !== el.dataset.v); if (el.checked) f.push(el.dataset.v);
     if (!f.length) { el.checked = true; return toast('Keep at least one file: Anki deck or HTML page.', 'bad'); }
     A.form.settings.formats = ['apkg', 'html'].filter(x => f.includes(x)); akChanged({list: false}); },
-  'ak-sel': el => { const id = +el.dataset.id; if (A.all) { A.all = false; A.data.rows.forEach(r => A.sel.add(r.id)); } el.checked ? A.sel.add(id) : A.sel.delete(id); drawAkList(); akRefresh(); },
+  'ak-sel': async el => { const id = +el.dataset.id, on = el.checked; if (A.all) { A.sel = await idsOf(akTarget()); A.all = false; } on ? A.sel.add(id) : A.sel.delete(id); drawAkList(); akRefresh(); },
   'ak-page': el => { if (A.all) { A.all = false; A.sel.clear(); } A.data.rows.forEach(r => el.checked ? A.sel.add(r.id) : A.sel.delete(r.id)); drawAkList(); akRefresh(); }
 });
 /* Closing or reloading the tab right after a change: send the last change anyway. */

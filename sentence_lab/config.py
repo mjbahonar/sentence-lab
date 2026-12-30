@@ -2,7 +2,7 @@
 import os
 from pathlib import Path
 
-VERSION = "2.4.1"
+VERSION = "2.4.2"
 HOST = "127.0.0.1"          # only this computer can open the app
 DEFAULT_PORT = 8765         # first port to try; the next free one is used if it is busy
 
@@ -26,7 +26,7 @@ STATIC_DIR = PACKAGE_DIR / "web" / "static"
 INTERVALS = [0, 1, 3, 7, 14, 30, 60]
 MASTERED_BOX = 5
 
-MAX_BODY = 40 * 1024 * 1024   # largest upload accepted (bytes)
+MAX_BODY = 1024 ** 3          # largest upload accepted (bytes); a database with its audio is easily 100 MB
 MAX_TTS_CHARS = 400
 
 EDGE_EN = "en-GB-SoniaNeural"  # the only English voice of the first versions: its audio names have no voice in them

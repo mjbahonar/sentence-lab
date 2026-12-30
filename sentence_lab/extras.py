@@ -139,11 +139,16 @@ def _stream(cmd, item):
 
 def _package(item, id_=""):
     id_ = id_ or item["id"]
+    if id_ in ("whisper", "tiny"):
+        with speech.closed():
+            return _pip(item, id_)
+    return _pip(item, id_)
+
+
+def _pip(item, id_):
     name, py = PACKAGES[id_], sys.executable
     if id_ == "whisper":
         py = speech.python() or py                      # an update goes where the package is
-        with speech._LOCK:
-            speech._stop()                              # Windows cannot replace files that are in use
     cmd = [py, "-m", "pip", "install", "--upgrade", "--no-input", "--disable-pip-version-check", name]
     code, lines = _stream(cmd, item)
     if code and any("No module named pip" in x for x in lines):

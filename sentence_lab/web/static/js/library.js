@@ -147,6 +147,8 @@ Object.assign(ACT, {
   ankiall: () => openAnki({all_matching: true, filter: libFilter()}),
   bulk: b => libBulk(b.dataset.a)
 });
+/* "all matching" as a set of numbers, to take single ones out of it */
+const idsOf = async target => new Set((await api('bulk', {method: 'POST', body: {action: 'ids', ...target}})).ids);
 async function libBulk(a) {
   const target = libTarget(); let value = null;
   if (a === 'anki') return openAnki(target);
@@ -171,6 +173,6 @@ Object.assign(CHG, {
   lib: el => { L[el.dataset.k] = el.value; return libReload(); },
   libsize: el => { L.size = +el.value; L.page = 1; return loadLib(); },
   bulkmore: el => { const a = el.value; el.value = ''; if (a) return libBulk(a); },
-  sel: el => { const id = +el.dataset.id; el.checked ? L.sel.add(id) : L.sel.delete(id); if (L.all) { L.all = false; L.data.rows.forEach(r => r.id !== id && L.sel.add(r.id)); } drawLib(); },
+  sel: async el => { const id = +el.dataset.id, on = el.checked; if (L.all) { L.sel = await idsOf(libTarget()); L.all = false; } on ? L.sel.add(id) : L.sel.delete(id); drawLib(); },
   selall: el => { L.all = false; L.data.rows.forEach(r => el.checked ? L.sel.add(r.id) : L.sel.delete(r.id)); drawLib(); }
 });

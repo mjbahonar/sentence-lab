@@ -86,6 +86,9 @@ def update_sentence(con, sid, b):
     if "norwegian" in b:
         if not str(b["norwegian"]).strip():
             raise ApiError(400, "The sentence cannot be empty.")
+        old, new = con.execute("SELECT norwegian FROM sentences WHERE id=?", (sid,)).fetchone() or ("",), str(b["norwegian"]).strip()
+        if old[0].strip() != new and dup_key(old[0]) == dup_key(new) != "":        # only a comma or a capital: the real recording still fits
+            con.execute("INSERT OR IGNORE INTO audio SELECT nt_rec(?), kind, data, created_at FROM audio WHERE name=nt_rec(?)", (new, old[0]))
         sets.append("norwegian=?"); args.append(str(b["norwegian"]).strip())
     if "english" in b:
         sets.append("english=?"); args.append(str(b["english"]).strip())

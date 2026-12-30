@@ -3,6 +3,7 @@
 The tests start the real server on a free port and use a temporary data folder, so your own
 databases are never touched.
 """
+import time
 import io
 import json
 import os
@@ -122,6 +123,55 @@ class AppTest(AppCase):
         self.assertEqual(self.call("stats", db="Missing")[0], 404)
         self.call("dbs/delete", "POST", {"name": "Life2"})
         self.assertNotIn("Life2", [d["name"] for d in self.call("info")[1]["dbs"]])
+
+    def test_rename_keeps_anki_notes_and_backups(self):
+        from sentence_lab import anki, backups, database, transfer
+        self.call("dbs", "POST", {"name": "RnA"})
+        self.assertEqual(database.anki_db("RnA"), "RnA")
+        backups.make("RnA")
+        self.call("dbs/rename", "POST", {"name": "RnA", "new": "RnB"})
+        self.assertEqual(database.anki_db("RnB"), "RnA")
+        files = backups.listing("RnB")
+        self.assertEqual(len(files), 1)
+        backups.restore("RnB", files[0]["file"])                    # made before the rename: does not know the first name
+        self.assertEqual(database.anki_db("RnB"), "RnA")
+        copy = transfer.import_db("RnB.db", transfer.export_db("RnB"))
+        self.assertEqual(database.anki_db(copy), copy)              # a second copy makes its own notes
+
+    def test_real_recording_survives_a_new_comma(self):
+        from sentence_lab import database, sentences, tts
+        database.create_db("RecC")
+        with database.session("RecC") as con:
+            sid = sentences.add_sentence(con, {"norwegian": "Hei du."})["id"]
+            tts.save_recording(con, "Hei du.", b"r" * 300)
+        for text, kept in (("Hei, du!", True), ("Noe annet.", False)):
+            with database.session("RecC") as con:
+                sentences.update_sentence(con, sid, {"norwegian": text})
+            self.assertEqual(bool(tts.load("RecC", text, "no", rec_only=True)), kept)
+
+    def test_separator_is_the_one_that_fits_all_rows(self):
+        from sentence_lab import importer
+        rows = lambda t: importer.parse_table("a.csv", t.encode())[2]
+        self.assertEqual(rows("Ja, takk, gjerne;Yes, please, thanks\nHei du;Hi you\nNei;No\n")[1], ["Hei du", "Hi you"])
+        self.assertEqual(rows("Ja, takk;Yes, thanks\nHei, du;Hi, you\n")[0], ["Ja, takk", "Yes, thanks"])
+        self.assertEqual(rows('Norwegian,English\n"Ja, takk",Yes\nHei; du,Hi\n')[2], ["Hei; du", "Hi"])
+
+    def test_audio_job_starts_again_after_stop(self):
+        from sentence_lab import database, tts
+        database.create_db("AuS")
+        real, tts.synth = tts.synth, lambda d, text, *a, **k: time.sleep(.8 if text == "a" else 0)
+        try:
+            tts.start_job("AuS", [("a", "no"), ("b", "no")])
+            time.sleep(.2)
+            tts.cancel_job()
+            self.assertEqual(tts.start_job("AuS", [("c", "no"), ("d", "no")]), {"no": 2})
+            end = time.time() + 15
+            while tts.AJOB["running"] and time.time() < end:
+                time.sleep(.1)
+            s = tts.job_status()
+            self.assertEqual((s["done"], s["total"], s["stopped"]), (2, 2, ""))
+        finally:
+            tts.synth = real
 
     def test_csv_import_skips_duplicates(self):
         r = self.new_db("Csv")

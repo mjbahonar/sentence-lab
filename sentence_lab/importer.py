@@ -6,6 +6,7 @@ audio clips it names; on import each clip becomes the sentence's recording (tts.
 """
 import csv
 import io
+import itertools
 import locale
 import re
 import time
@@ -30,12 +31,17 @@ def _col(ref):
     return n - 1
 
 
+def _rich(el):
+    """The text of a cell. <rPh> (how to read Japanese characters) is not part of it."""
+    return "".join(t.text or "" for x in el for t in ([x] if x.tag == NS + "t" else x.findall(NS + "t") if x.tag == NS + "r" else []))
+
+
 def read_xlsx(data):
     z = zipfile.ZipFile(io.BytesIO(data))
     shared = []
     if "xl/sharedStrings.xml" in z.namelist():
         for si in ET.fromstring(z.read("xl/sharedStrings.xml")).iter(NS + "si"):
-            shared.append("".join(t.text or "" for t in si.iter(NS + "t")))
+            shared.append(_rich(si))
     wb = ET.fromstring(z.read("xl/workbook.xml"))
     rels = {r.get("Id"): r.get("Target") for r in ET.fromstring(z.read("xl/_rels/workbook.xml.rels"))}
     sheets = {}
@@ -44,13 +50,13 @@ def read_xlsx(data):
         path = target.lstrip("/") if target.startswith("/") else "xl/" + target
         rows = []
         for row in ET.fromstring(z.read(path)).iter(NS + "row"):
-            cells = {}
+            cells, at = {}, -1
             for c in row.findall(NS + "c"):
                 t, v = c.get("t"), c.find(NS + "v")
                 if t == "s" and v is not None:
                     val = shared[int(v.text)]
                 elif t == "inlineStr":
-                    val = "".join(x.text or "" for x in c.iter(NS + "t"))
+                    val = "".join(_rich(x) for x in c.findall(NS + "is"))
                 elif v is not None:
                     val = v.text or ""
                     if t not in ("str", "e", "b"):
@@ -61,7 +67,8 @@ def read_xlsx(data):
                             pass
                 else:
                     val = ""
-                cells[_col(c.get("r"))] = val
+                at = _col(c.get("r")) if c.get("r") else at + 1      # some programs leave the address out
+                cells[at] = val
             if cells:
                 rows.append([cells.get(i, "") for i in range(max(cells) + 1)])
         sheets[sh.get("name")] = rows
@@ -107,8 +114,16 @@ def _plain(text):
 
 
 def _text_rows(text):
-    first = text.split("\n", 1)[0]
-    delim = max([",", ";", "\t"], key=first.count)
+    """The separator is the one that gives the most rows the same number of columns; then the one with the fewest
+    spaces after it (", " is mostly a comma in a sentence)."""
+    def fits(sep):
+        try:
+            widths = [len(r) for r in itertools.islice(csv.reader(io.StringIO(text), delimiter=sep), 50) if r]
+        except csv.Error:
+            return 0, 0
+        width = max(widths, key=widths.count, default=1)
+        return widths.count(width) if width > 1 else 0, len(re.findall(sep + r"(?=\S)", text[:20000]))
+    delim = max([",", ";", "\t"], key=fits)
     return [r for r in csv.reader(io.StringIO(text), delimiter=delim)]
 
 

@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import threading
+from contextlib import contextmanager
 from pathlib import Path
 
 from . import settings
@@ -164,7 +165,21 @@ def _stop():
         p.stdout.close()
 
 
+@contextmanager
+def closed():
+    """No worker while pip replaces its files: Windows cannot change files that are in use."""
+    with _LOCK:
+        _stop()
+        _NOW["closed"] = True
+    try:
+        yield
+    finally:
+        _NOW.pop("closed", None)
+
+
 def _worker(model):
+    if _NOW.get("closed"):
+        raise ApiError(503, "Speech recognition is being updated. Try again when that is done.")
     p = _NOW.get("p")
     if p and p.poll() is None and _NOW.get("model") == model:
         return p
