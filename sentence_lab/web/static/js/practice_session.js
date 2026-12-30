@@ -11,6 +11,8 @@ function diffHtml(target, typed) {
   return {same: a.join(' ') === b.join(' '), html: out.join(pieceGap()), missing: miss};
 }
 const cur = () => SES.queue[SES.i];
+/* Listen: the answer is the sentence itself, or the translation word for word or one of its choices ("dinner / supper"). Other wordings may be right too, so nothing is called wrong. */
+const sameMeaning = (s, t) => !!normTxt(t) && [s.norwegian, trOf(s) || '', ...(trOf(s) || '').split(/\s*[/;]\s*/)].some(x => normTxt(x) === normTxt(t));
 /* the words of a sentence, for Fill the gap and Word order */
 const pwords = t => [...String(t || '').matchAll(WRE)].map(m => ({w: m[0], i: m.index}));
 /* Word order also needs the numbers: "Toget går 9.30" has three tiles */
@@ -41,11 +43,12 @@ function drawOrder() {
 }
 function renderCard() {
   if (S.view !== 'practice') return;                                        /* left while the answer was being saved: drawn on return */
+  $('#cheer')?.remove();
   const s = cur(), ms = SES.modes.filter(k => modeFits(k, s));
   /* the mode is drawn once per card, so leaving the page and coming back shows the same question */
   const mode = SES.modeAt === SES.i && SES.cmode ? SES.cmode : ms.length ? ms[Math.floor(Math.random() * ms.length)] : 'dictation';
   const same = SES.modeAt === SES.i;
-  Object.assign(SES, {cmode: mode, modeAt: SES.i, revealed: false, t0: Date.now(), typed: '', hint: false, heard: '', said: null});
+  Object.assign(SES, {cmode: mode, modeAt: SES.i, revealed: false, t0: Date.now(), typed: '', hint: false, heard: '', heardIn: '', said: null});
   if (mode === 'cloze' && !(same && SES.gap)) SES.gap = clozePick(s);
   if (mode === 'order' && !(same && SES.order)) SES.order = orderTiles(s);
   if (!same) { if (mode !== 'cloze') SES.gap = null; if (mode !== 'order') SES.order = null; }
@@ -65,7 +68,8 @@ function renderCard() {
   $('#view').innerHTML = `<div class="card pcard"><div class="pbar"><span class="chip">${MODES[mode].name}</span><div class="bar"><i style="width:${SES.i / total * 100}%"></i></div><b>${SES.i + 1} / ${total}</b><button class="icon-btn" data-act="quit" title="End session" aria-label="End session">${ic('x')}</button></div>
     <div class="pbody ${mode === 'shadow' ? 'tight' : ''}">${prompt}<div id="zone" style="display:${mode === 'shadow' ? 'none' : 'grid'};gap:14px;justify-items:center;width:100%">
       ${big ? '<div class="sayrow"><canvas id="saywave" aria-hidden="true"></canvas><button class="shrec" id="say" data-act="say"></button></div>' : ''}
-      ${wantInput ? `<div class="ansrow"><input class="input lg" id="ans" dir="auto" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${mode === 'listen' ? `Type the meaning${LX.s ? ` in ${sName()}` : ''} (optional)` : `Type the ${tName()} sentence`}">${small ? '<canvas id="saywave" aria-hidden="true"></canvas><button class="icon-btn" id="say" data-act="say"></button>' : ''}</div>` : big ? `<div class="heard" id="heard" ${tAttr()}></div>` : ''}
+      ${wantInput ? `<div class="ansrow"><input class="input lg" id="ans" dir="auto" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${mode === 'listen' ? LX.s ? `${sName()} meaning or ${tName()} sentence` : 'Type the meaning (optional)' : `Type the ${tName()} sentence`}">${small ? '<canvas id="saywave" aria-hidden="true"></canvas><button class="icon-btn" id="say" data-act="say"></button>' : ''}</div>` : big ? `<div class="heard" id="heard" ${tAttr()}></div>` : ''}
+      ${small && mode === 'listen' ? sayPick() : ''}
       ${big || small ? '<p class="muted saymsg"><span id="saymsg" role="status"></span> <button class="linkbtn" id="sayhelp" data-act="say-help" hidden>Better recognition</button></p>' : ''}
       <div id="hint"></div>
       <div class="acts">${mode !== 'read' ? `<button class="btn ghost" data-act="hint">${ic('bulb', 16)} Hint</button>` : ''}<button class="btn ghost" data-act="skip">${ic('skip', 16)} Skip</button><button class="btn primary lg" data-act="reveal">Show answer <kbd>${wantInput || mode === 'cloze' ? 'Enter' : 'Space'}</kbd></button></div></div></div>
@@ -98,7 +102,7 @@ function reveal() {
   } else if (SES.typed) {
     if (mode === 'translate' || mode === 'dictation') { const d = diffHtml(s.norwegian, SES.typed); same = d.same;
       typedHtml = `<div class="typed">You wrote: ${d.html}${d.missing.length ? `<div>Missing: ${d.missing.map(w => `<span class="w-miss">${esc(w)}</span>`).join(' ')}</div>` : ''}${same ? '<div class="verdict">Exact match</div>' : ''}</div>`; }
-    else typedHtml = `<div class="typed">You wrote: ${esc(SES.typed)}</div>`;
+    else { same = sameMeaning(s, SES.typed); typedHtml = `<div class="typed">You wrote: ${esc(SES.typed)}${same ? '<div class="verdict">Exact match</div>' : ''}</div>`; }
   }
   $('#zone').innerHTML = `<div class="answer">
       <div class="arow"><span class="tag">${tag(LX.t)}</span><span class="t" ${tAttr()}>${nwords(s.norwegian)}</span><button class="icon-btn" data-play="${esc(s.norwegian)}" data-lang="${LX.t}" title="Play ${tName()}" aria-label="Play ${tName()}">${ic('volume')}</button></div>
@@ -108,6 +112,7 @@ function reveal() {
     <div class="grade"><button class="btn bad lg" data-act="grade" data-v="0">${ic('x', 18)} Not yet <kbd>2</kbd></button><button class="btn ok lg ${same ? 'suggest' : ''}" data-act="grade" data-v="1">${ic('check', 18)} Got it <kbd>1</kbd></button></div>
     <span class="muted kbd-tip">Tip: ${dictOn() ? 'click a word to look it up. ' : ''}<kbd>R</kbd> replays the ${tName()}${LX.s ? `, <kbd>E</kbd> plays ${sName()}` : ''}</span>`;
   markWords($('#zone'));
+  if (same) cheer($('#zone .answer'));
   if (P.autoAnswer) { const tr = mode === 'listen' && trOf(s); AU.play(tr || s.norwegian, tr ? LX.s : LX.t); }
 }
 async function grade(ok) {

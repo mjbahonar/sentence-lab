@@ -1,0 +1,125 @@
+/* Theme "macOS", after the macOS theme of the Dictionary app: a soft colourful wallpaper, see-through side bars,
+   white windows with the red, yellow and green buttons (decoration only), blue accents, the system font.
+   Only the look: everything stands where layout.css puts it, as in Calm. */
+html[data-skin=mac]{
+  --snow:#ffffff; --paper:#ffffff; --panel:#f3f3f6; --mist:rgba(0,0,0,.06); --fill:rgba(0,0,0,.06); --fill-2:rgba(0,0,0,.11);
+  --ink:#1d1d1f; --muted:#54545a; --line:rgba(0,0,0,.1); --glacier:#a9a9b2;
+  --fjord:#005bbd; --fjord-2:#004f9f; --on-fjord:#ffffff; --tint:#dcebff;
+  --solid:#0068d6; --solid-2:#005cbf; --on-solid:#ffffff;
+  --rorbu:#b3141f; --rorbu-tint:#ffe5e3; --birch:#17692d; --birch-tint:#def3e4;
+  --amber:#7f5000; --amber-tint:#fff0d1; --sky:#005bbd; --sky-tint:#e2efff;
+  --ch-ok:#5cc97a; --ch-bad:#f58a84; --ch-one:#7fb5f5; --ch-mid:#f7c462; --ch-new:#cfcfd8; --ch-far:#d6d6de;
+  /* only used in this file */
+  --sky-base:#e8e4f2; --w1:#f6c6d8; --w2:#b9c7f5; --w3:#f8d9b5;                          /* the wallpaper */
+  --win:rgba(255,255,255,.93); --glass:rgba(236,236,241,.72); --glass-2:rgba(248,248,251,.74); --glass-bar:rgba(246,246,250,.78);
+  --edge:rgba(0,0,0,.15); --face:#ffffff; --face-2:#f1f1f4; --raised:#ffffff; --off:#c4c4cb; --knob:#ffffff; --hit:#fff3a8;
+  --shadow:0 0 0 .5px rgba(0,0,0,.12),0 10px 30px rgba(0,0,0,.12); --lift:0 .5px 1.5px rgba(0,0,0,.15);
+  --lights:radial-gradient(circle at 18px 15px,#ff5f57 0 6px,transparent 6.5px),radial-gradient(circle at 38px 15px,#febc2e 0 6px,transparent 6.5px),radial-gradient(circle at 58px 15px,#28c840 0 6px,transparent 6.5px);
+  --display:-apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI Variable Display','Segoe UI',system-ui,Roboto,Vazirmatn,sans-serif;
+  --body:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI Variable Text','Segoe UI',system-ui,Roboto,Vazirmatn,sans-serif;
+  background:var(--sky-base);
+}
+html[data-skin=mac][data-theme=dark]{
+  --snow:#2c2c2e; --paper:#2c2c2e; --panel:#38383b; --mist:rgba(255,255,255,.09); --fill:rgba(255,255,255,.09); --fill-2:rgba(255,255,255,.16);
+  --ink:#f5f5f7; --muted:#bdbdc4; --line:rgba(255,255,255,.12); --glacier:#74747b;
+  --fjord:#7dbbff; --fjord-2:#9ccbff; --on-fjord:#0b1b2e; --tint:#1f3f62;
+  --rorbu:#ffa19a; --rorbu-tint:#512a2a; --birch:#6fe08d; --birch-tint:#1f4229;
+  --amber:#ffcb66; --amber-tint:#4a3a18; --sky:#8fc5ff; --sky-tint:#213c5a;
+  --ch-ok:#3fae5d; --ch-bad:#d2655e; --ch-one:#4b8fd6; --ch-mid:#cf9d45; --ch-new:#5a5a60; --ch-far:#55555b;
+  --sky-base:#1c1c1e; --w1:rgba(120,50,110,.55); --w2:rgba(40,60,140,.55); --w3:rgba(140,80,40,.45);
+  --win:rgba(44,44,46,.92); --glass:rgba(30,30,32,.72); --glass-2:rgba(38,38,41,.74); --glass-bar:rgba(34,34,37,.78);
+  --edge:rgba(255,255,255,.12); --face:#3f3f42; --face-2:#4a4a4e; --raised:#636368; --off:#5d5d63; --knob:#f2f2f5; --hit:rgba(255,214,10,.28);
+  --shadow:0 0 0 .5px rgba(255,255,255,.12),0 12px 32px rgba(0,0,0,.5); --lift:0 .5px 1.5px rgba(0,0,0,.4);
+}
+
+/* wallpaper: a layer that stays when the page scrolls */
+html[data-skin=mac] body{background:none}
+html[data-skin=mac] body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:
+  radial-gradient(60vw 60vh at 10% 0%,var(--w1),transparent 70%),radial-gradient(60vw 60vh at 100% 20%,var(--w2),transparent 70%),radial-gradient(70vw 60vh at 40% 110%,var(--w3),transparent 70%)}
+
+/* side bar, options, title bar: glass */
+html[data-skin=mac] .side{background:var(--glass);border-color:var(--edge);backdrop-filter:saturate(1.8) blur(24px)!important}
+html[data-skin=mac] .panel{background:var(--glass-2);backdrop-filter:saturate(1.8) blur(24px)!important}
+html[data-skin=mac] .top{background:var(--glass-bar);backdrop-filter:saturate(1.8) blur(24px)!important}
+html[data-skin=mac] .brand svg{filter:drop-shadow(0 2px 3px rgba(0,0,0,.2));opacity:1}
+html[data-skin=mac] .logo rect{fill:#0074e8}
+html[data-skin=mac] .logo path{stroke:#fff}
+
+/* large, bold headings */
+html[data-skin=mac] :is(h1,h2,h3,h4){font-weight:700}
+html[data-skin=mac] .top h1{font-size:23px;letter-spacing:-.02em}
+html[data-skin=mac] .hero h2{font-size:34px;letter-spacing:-.025em}
+html[data-skin=mac] .card h3{font-size:17px;letter-spacing:-.01em}
+html[data-skin=mac] :is(.q-text,.q-en.big){font-weight:700;letter-spacing:-.02em}
+html[data-skin=mac] :is(.q-text,.q-en.big):is([lang=fa],[dir=rtl]){letter-spacing:0}
+html[data-skin=mac] .wc-word{font-size:34px;font-weight:700;letter-spacing:-.025em}
+html[data-skin=mac] :is(.stat,.goal) b{font-weight:700;letter-spacing:-.02em}
+
+/* windows: the work area, and the page itself where there are no options beside it */
+html[data-skin=mac] .work{margin:18px 18px 32px;padding:32px 26px 24px;max-width:1236px;border-radius:12px;background:var(--lights) no-repeat,var(--win);box-shadow:var(--shadow)!important}
+html[data-skin=mac] #view:not(:has(>.ws))>:is(.card,.steps,.summary){border-radius:12px;padding:40px 26px 24px;background:var(--lights) no-repeat,var(--win);box-shadow:var(--shadow)!important}
+html[data-skin=mac] #view:not(:has(>.ws))>.pcard{max-width:872px}
+html[data-skin=mac] .work>:first-child:not(.hero){padding-top:14px}
+html[data-skin=mac] .modal{border:0;border-radius:12px;box-shadow:var(--shadow),0 24px 70px rgba(0,0,0,.25)!important}
+html[data-skin=mac] .overlay{background:rgba(20,18,30,.3)}
+html[data-skin=mac][data-theme=dark] .overlay{background:rgba(0,0,0,.5)}
+html[data-skin=mac] .toast{border-radius:11px;box-shadow:0 8px 24px rgba(0,0,0,.2)!important}
+html[data-skin=mac] .toast:not(.ok,.bad){background:#2c2c2e;color:#f5f5f7}
+html[data-skin=mac][data-theme=dark] .toast:not(.ok,.bad){background:#5a5a5f;color:#fff}
+html[data-skin=mac] .bulk{background:var(--panel);box-shadow:var(--shadow)!important}
+
+/* buttons: white with a hairline and a small shadow; the main one blue */
+html[data-skin=mac] :is(.btn,.btn.lg,.btn.sm){border-radius:7px}
+html[data-skin=mac] .btn:not(.ghost,.primary,.ok,.bad),html[data-skin=mac] .panel .btn.primary{background:var(--face);border:.5px solid var(--edge);box-shadow:var(--lift)!important}
+html[data-skin=mac] .btn:not(.ghost,.primary,.ok,.bad):hover,html[data-skin=mac] .panel .btn.primary:hover{background:var(--face-2);border-color:var(--edge)}
+html[data-skin=mac] .btn.danger:hover{background:var(--rorbu-tint)!important}
+html[data-skin=mac] .btn.primary{background:linear-gradient(#1a74dc,#0060c9);border:.5px solid #0056b3;color:#fff;box-shadow:var(--lift)!important}
+html[data-skin=mac] .btn.primary:hover{background:linear-gradient(#1269ce,#0056b6);border-color:#004c9e}
+html[data-skin=mac] .grade .btn{box-shadow:var(--lift)!important}
+html[data-skin=mac] :is(.bigplay,.wc-say):not(.playing){background:#0068d6;color:#fff;box-shadow:0 4px 12px rgba(0,122,255,.35)!important}
+html[data-skin=mac] :is(.bigplay,.wc-say):not(.playing):hover{background:#005cbf}
+
+/* fields, chips, segments */
+html[data-skin=mac] :is(.input,select,textarea){background-color:var(--face);border:.5px solid var(--edge);border-radius:7px;box-shadow:var(--lift)!important}
+html[data-skin=mac] :is(.input,select,textarea):hover{border-color:var(--glacier)}
+html[data-skin=mac] :is(.input,select,textarea):focus{border-color:var(--fjord);box-shadow:0 0 0 4px rgba(0,122,255,.3)!important}
+html[data-skin=mac] .psearch .input,html[data-skin=mac] .input.lg{border-radius:10px}
+html[data-skin=mac] button.chip:not(.on){background:var(--face);border:.5px solid var(--edge);box-shadow:var(--lift)!important}
+html[data-skin=mac] button.chip.on{background:#0068d6;color:#fff}
+html[data-skin=mac] .panel .statusbar .chip:not(.on){background:none;border:0;box-shadow:none!important}
+html[data-skin=mac] .panel .statusbar .chip.on .n{color:inherit}
+html[data-skin=mac] .seg{border-radius:8px;padding:2px}
+html[data-skin=mac] .seg button{border-radius:6px;color:var(--ink)}
+html[data-skin=mac] .seg button.on{background:var(--raised);color:var(--ink);font-weight:500;box-shadow:0 1px 3px rgba(0,0,0,.15)!important}
+html[data-skin=mac] .panel #wtabs button.on{background:#0068d6;color:#fff;box-shadow:none!important}
+html[data-skin=mac] .panel #wtabs button.on .n{color:inherit}
+html[data-skin=mac] mark{background:var(--hit);color:var(--ink)}
+
+/* on/off switches slide; tick boxes in tables stay tick boxes */
+html[data-skin=mac] .switch input[type=checkbox]{appearance:none;width:34px;height:20px;margin:1px 0 0;border-radius:99px;background:var(--off);position:relative;cursor:pointer;transition:background .16s}
+html[data-skin=mac] .switch input[type=checkbox]::before{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:var(--knob);box-shadow:0 1px 2px rgba(0,0,0,.28)!important;transition:transform .16s}
+html[data-skin=mac] .switch input[type=checkbox]:checked{background:var(--solid)}
+html[data-skin=mac] .switch input[type=checkbox]:checked::before{transform:translateX(14px)}
+html[data-skin=mac] .switch input[type=checkbox]:disabled{opacity:.5;cursor:default}
+@media (hover:none) and (pointer:coarse){
+  html[data-skin=mac] .switch input[type=checkbox]{width:42px;height:25px}
+  html[data-skin=mac] .switch input[type=checkbox]::before{width:21px;height:21px}
+  html[data-skin=mac] .switch input[type=checkbox]:checked::before{transform:translateX(17px)}
+}
+@media (forced-colors:active){html[data-skin=mac] .switch input[type=checkbox]{appearance:auto}html[data-skin=mac] .switch input[type=checkbox]::before{content:none}}
+
+/* the edge of the window takes some room: the same columns as in layout.css give way a little earlier */
+@media (min-width:1621px) and (max-width:1700px){html[data-skin=mac] .lib :is(.c-acc,.c-last,.c-next){display:none}}
+@media (min-width:1401px) and (max-width:1450px){html[data-skin=mac] .lib .c-top{display:none}}
+@media (min-width:901px) and (max-width:1240px){html[data-skin=mac] .work{margin:10px 8px 24px;padding:32px 12px 20px}}
+
+/* narrow windows and phones: the page scrolls behind the bottom bar, so it is nearly solid */
+@media (max-width:900px){
+  html[data-skin=mac]{--glass:rgba(236,236,241,.94);--glass-bar:rgba(246,246,250,.9)}
+  html[data-skin=mac][data-theme=dark]{--glass:rgba(36,36,38,.95);--glass-bar:rgba(34,34,37,.92)}
+  html[data-skin=mac] .work{margin:12px 10px 20px;padding:32px 14px 16px}
+  html[data-skin=mac] #view:not(:has(>.ws)){padding:12px 10px 24px}
+  html[data-skin=mac] #view:not(:has(>.ws))>:is(.card,.steps,.summary){padding:36px 14px 16px}
+  html[data-skin=mac] .top h1{font-size:20px}
+  html[data-skin=mac] .hero{padding-top:14px}
+}

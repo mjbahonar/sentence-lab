@@ -1,10 +1,13 @@
 'use strict';
-/* Shadowing, "Check my words": Whisper (a program on this computer, see speech.py) writes down the recording, and that is compared
+/* Shadowing, "Check my words": Whisper or TinyASR (a program on this computer, see speech.py) writes down the recording, and that is compared
    with the sentence. Whisper gets only the sound, never the sentence, or it would "hear" what it expects.
    Needs: lang.js, ui.js; uses SH and P of shadow.js */
-/* the Whisper model for a language: the one picked in the list on this page, else the default of Settings; '' = the server chooses */
+/* the speech model for a language: the one picked in the list on this page, else the default of Settings; '' = the server chooses */
 const shPicked = {}, shModel = (lang = LX.t) => shPicked[lang] || P.models[lang] || '';
-const shAsk = async (x, from, to, want, lang = LX.t) => (await api('speech/check', {method: 'POST', body: {model: shModel(lang), lang, digits: /\p{N}/u.test(want), pcm: await shPcm(x, from, to)}})).text;
+const shAsk = async (x, from, to, want, lang = LX.t) => {
+  const r = await api('speech/check', {method: 'POST', body: {model: shModel(lang), lang, digits: /\p{N}/u.test(want), pcm: await shPcm(x, from, to)}});
+  SH.by = r.model; return r.text;
+};
 /* a piece of a sound as base64 of 16 kHz 16-bit samples */
 async function shPcm(x, from, to) {
   const c = new OfflineAudioContext(1, Math.max(1, Math.ceil((to - from) * 16000)), 16000), n = c.createBufferSource(); n.buffer = x.buf; n.connect(c.destination); n.start(0, from, to - from);
@@ -16,15 +19,15 @@ async function shPcm(x, from, to) {
 async function shWarm(lang = LX.t) {
   try {
     const d = await api('speech/warm', {method: 'POST', body: {model: shModel(lang), lang}}), s = $('#shmodel');
-    if (s) { s.innerHTML = d.models.map(m => `<option ${m === d.model ? 'selected' : ''}>${esc(m)}</option>`).join(''); s.hidden = d.models.length < 2; }
+    if (s) { s.innerHTML = d.models.map(m => `<option value="${esc(m)}" ${m === d.model ? 'selected' : ''}>${esc(suName(m))}</option>`).join(''); s.hidden = d.models.length < 2; }
     return true;
   } catch { return false; }
 }
 /* what is missing and how to get it */
 async function shHelp() {
   let d; try { d = await api('speech'); } catch (e) { return toast(e.message, 'bad'); }
-  if (d.package && d.models.length) return toast('Whisper could not be reached. Turn on “Check my words” again.', 'bad');
-  return setupDialog('Whisper writes down what you say', 'Whisper is a free program that runs on your own computer, so your voice is not sent to the internet. It is used for “Check my words” in Shadowing and for answers you say. Install it, download one model, then try again.', ['whisper', 'models']);
+  if (d.package && d.models.length) return toast('Speech recognition could not be reached. Turn on “Check my words” again.', 'bad');
+  return setupDialog('The app writes down what you say', 'Free speech recognition runs on your own computer, so your voice is not sent to the internet. It is used for “Check my words” in Shadowing and for answers you say. Install Whisper and download one of its models, or download only TinyASR. Then try again.', ['whisper', 'models']);
 }
 
 /* Whisper mishears some words even in the speaker's voice. Those cannot be judged in yours: they are shown grey, not red.
@@ -102,7 +105,7 @@ function shShowWords() {
   if (k.wait) return void (box.innerHTML = '<p class="muted shnote">Checking your words…</p>');
   if (k.error) return void (box.innerHTML = `<p class="muted shnote">Not checked: ${esc(k.error)}</p>`);
   const n = t => k.words.filter(x => x.t === t).length, good = n('good'), all = good + n('close') + n('wrong');
-  const notes = [all && good === all && !n('extra') ? 'All words right' : all ? `${good} of ${all} words right` : '', n('unclear') ? 'Grey is not judged: Whisper misses it in the speaker’s voice too.' : ''].filter(Boolean);
+  const notes = [all && good === all && !n('extra') ? 'All words right' : all ? `${good} of ${all} words right` : '', n('unclear') ? 'Grey is not judged: the app misses it in the speaker’s voice too.' : '', SH.by ? 'Heard by ' + esc(suName(SH.by)) : ''].filter(Boolean);
   box.innerHTML = `${shWordsHtml(k.words)}<p class="muted shnote">${notes.join(' · ')}</p>`;
 }
 Object.assign(CHG, {

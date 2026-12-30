@@ -23,23 +23,44 @@ function suWatch() {
     const failed = SU.st.job.items.find(x => x.state === 'failed'); await suLoad(); await suInfo();
     if (!SU.st.job.running) {
       toast(failed ? 'Something could not be installed. See Settings → Programs and folders.' : 'Ready to use', failed ? 'bad' : 'ok');
-      if (S.view === 'settings') drawSpeech();
     }
   }, 1000);
 }
 
 function suRow({title, text, state, buttons = '', id}) {
-  const j = id && suItem(id);
-  const now = !j ? '' : j.state === 'waiting' ? '<p class="hint">Waiting…</p>'
+  return `<div class="surow"><div class="sutext"><b>${title}</b> ${state}<p class="hint">${text}</p>${id ? suNow(id) : ''}</div><div class="row subtns">${buttons}</div></div>`;
+}
+/* how the download of an item goes */
+function suNow(id) {
+  const j = suItem(id);
+  return !j ? '' : j.state === 'waiting' ? '<p class="hint">Waiting…</p>'
     : j.state === 'running' ? `<div class="suprog"><div class="bar ${j.percent === null ? 'go' : ''}"><i style="width:${j.percent ?? 30}%"></i></div><span class="hint" dir="ltr">${j.percent === null ? esc(j.line || 'Starting…') : j.percent + '%'}</span></div>`
     : j.state === 'failed' ? `<p class="hint subad">${esc(j.error)}</p>` : j.state === 'stopped' ? '<p class="hint">Stopped.</p>' : '';
-  return `<div class="surow"><div class="sutext"><b>${title}</b> ${state}<p class="hint">${text}</p>${now}</div><div class="row subtns">${buttons}</div></div>`;
 }
 const suYes = t => `<span class="pill mastered">${t}</span>`, suNo = t => `<span class="pill">${t}</span>`;
 const suGet = (id, label, first) => suBusy(id) ? '' : `<button class="btn sm ${first ? 'primary' : ''}" data-act="su-get" data-id="${id}">${ic('download', 14)} ${label}</button>`;
 const suPath = (key, label) => `<button class="btn sm" data-act="su-path" data-key="${key}">${label}</button>`;
 const suCode = p => p ? `<code>${esc(p)}</code>` : '';
 
+/* "tiny" (Whisper) and "tinyasr" (Telegram) are two different models: always shown with their full name */
+const suName = m => m === 'tinyasr' ? 'TinyASR' : m.startsWith('nb-whisper-') ? 'NB-Whisper ' + m.slice(11) : 'Whisper ' + m;
+const SU_NOTES = {tiny: 'fastest, rough', base: 'fast, mishears a lot', small: 'quick, mishears more', medium: 'accurate, slow', 'large-v3-turbo': 'hears best for its speed', 'large-v3': 'best quality, slowest',
+  'nb-whisper-medium': 'only for Norwegian, from the National Library of Norway', tinyasr: 'small and quick, by Telegram: only Norwegian, English and Persian; weak with an accent'};
+/* the model a language uses now: the chosen one if it is here, else the automatic one */
+const suHas = m => !!m && SU.st.models.list.some(x => x.ok && x.name === m);
+const suAuto = l => { const a = SU.st.models.auto; return l in a ? a[l] : a['']; };
+const suModelOf = l => suHas(P.models[l]) ? P.models[l] : suAuto(l);
+function suModels() {
+  const m = SU.st.models, langs = srLangs(), fits = (x, l) => x.ok && (!m.knows[x.name] || m.knows[x.name].includes(l)) && (l === 'no' || !x.name.startsWith('nb-whisper-') || x.name === P.models[l]);
+  const row = x => { const id = 'model:' + x.name, used = x.ok ? langs.filter(l => suModelOf(l) === x.name).map(l => esc(LX.name(l))).join(', ') : '';
+    return `<div class="sumodel"><span class="pill ${x.ok ? 'mastered' : ''}" aria-hidden="true">${x.ok ? '✓' : '–'}</span><div class="sutext"><b>${esc(suName(x.name))}</b> <span class="hint">${[x.size && suGb(x.size), SU_NOTES[x.name] || 'your own model'].filter(Boolean).join(' · ')}</span>${used ? ` <span class="suused">Used for ${used}</span>` : ''}
+      <p class="hint">${x.ok ? 'Downloaded: ' : 'Not downloaded. Goes to: '}<span dir="ltr">${esc(x.path)}</span></p>${suNow(id)}</div>${x.ok ? '' : suGet(id, 'Download')}</div>`; };
+  const pick = l => { const own = P.models[l], auto = suAuto(l);
+    return `<label for="srm-${esc(l)}">${esc(LX.name(l))}</label><div><select id="srm-${esc(l)}" data-chg="srmodel" data-l="${esc(l)}"><option value="">Automatic: ${auto ? esc(suName(auto)) : 'none for this language yet'}</option>${m.list.filter(x => fits(x, l)).map(x => `<option value="${esc(x.name)}" ${x.name === own ? 'selected' : ''}>${esc(suName(x.name))}</option>`).join('')}</select>${own && !suHas(own) ? `<p class="hint subad">${esc(suName(own))} was chosen, but it is not on this computer.${auto ? ` ${esc(suName(auto))} is used.` : ''}</p>` : ''}</div>`; };
+  const more = m.list.filter(x => !x.ok), here = m.list.filter(x => x.ok);      /* those that are here first, the others folded away */
+  const rest = !here.length || !more.length ? more.map(row).join('') : `<details class="sumore" ${SU.more || more.some(x => suItem('model:' + x.name)) ? 'open' : ''} ontoggle="SU.more = this.open"><summary>${more.length} more to download</summary>${more.map(row).join('')}</details>`;
+  return `<div class="sumodels">${here.map(row).join('')}${rest}<div class="suuse"><b>Which model is used for each language</b><div class="sulangs">${langs.map(pick).join('')}</div></div></div>`;
+}
 function suHtml(only) {
   const s = SU.st; if (!s) return '<p class="hint muted">Looking at what is installed…</p>';
   const rows = {
@@ -50,10 +71,8 @@ function suHtml(only) {
       text: `faster-whisper${s.whisper.version ? ' ' + esc(s.whisper.version) : ''}: hears what you say, on your own computer. It also needs a model. ${s.whisper.ok ? 'Python: ' + suCode(s.whisper.python) : 'About 200 MB.'}`,
       buttons: suGet('whisper', s.whisper.ok ? 'Update' : 'Install', !s.whisper.ok) + suPath('whisper', 'Choose…')}),
     models: () => suRow({title: 'Speech models', state: s.models.list.some(m => m.ok) ? '' : suNo('None yet'),
-      text: `One is enough. Folder: ${suCode(s.models.folder)} (${suGb(s.models.free)} free)`, buttons: suPath('models', 'Choose folder…')})
-      + s.models.list.map(m => suRow({id: 'model:' + m.name, title: esc(m.name), state: m.ok ? suYes('Here') : `<span class="hint">${suGb(m.size)}</span>`,
-        text: {small: 'Quick, but mishears more. For any language', 'large-v3-turbo': 'Hears better, for any language', 'nb-whisper-medium': 'Made for Norwegian only'}[m.name] || 'Your own model',
-        buttons: m.ok ? '' : suGet('model:' + m.name, 'Download')}).replace('class="surow"', 'class="surow sub"')).join(''),
+      text: `They hear what you say. One is enough.<br>Folder${s.models.own ? ' (chosen by you)' : ' of the app'}: ${suCode(s.models.folder)}, ${suGb(s.models.free)} free. New models are downloaded there.`, buttons: '<button class="btn sm" data-act="su-open" data-what="models">Open folder</button>' + suPath('models', 'Choose folder…')})
+      + suModels(),
     ffmpeg: () => suRow({id: 'ffmpeg', title: 'ffmpeg', state: s.ffmpeg.ok ? suYes('Found') : suNo('Not found'),
       text: `Slow playback and your own recordings in the MP3 drill. ${s.ffmpeg.ok ? suCode(s.ffmpeg.path) : 'About 40 MB.'}`, buttons: (s.ffmpeg.ok ? '' : suGet('ffmpeg', 'Install', true)) + suPath('ffmpeg', 'Choose…')}),
     dict: () => suRow({title: 'Norwegian dictionary', state: !SU.dict ? '<span class="hint">Looking…</span>' : SU.dict.ok ? suYes('Connected') : suNo('Not connected'),
@@ -69,9 +88,9 @@ function suHtml(only) {
 const suBox = only => `<div class="setupbox" data-only="${only ? only.join(',') : ''}">${suHtml(only)}</div>`;
 function suDraw() {
   $$('.setupbox').forEach(el => {
-    const at = el.contains(document.activeElement) ? $$('button,input', el).indexOf(document.activeElement) : -1;
+    const at = el.contains(document.activeElement) ? $$('button,input,select', el).indexOf(document.activeElement) : -1;
     el.innerHTML = suHtml(el.dataset.only ? el.dataset.only.split(',') : null);
-    if (at >= 0) $$('button,input', el)[at]?.focus({preventScroll: true});
+    if (at >= 0) $$('button,input,select', el)[at]?.focus({preventScroll: true});
   });
 }
 
@@ -89,10 +108,10 @@ async function firstStart() {
 Object.assign(ACT, {
   'su-get': async b => { SU.st.job = await api('setup/install', {method: 'POST', body: {items: b.dataset.id.split(',')}}); suDraw(); suWatch(); },
   'su-stop': async () => { SU.st.job = await api('setup/cancel', {method: 'POST', body: {}}); suDraw(); suWatch(); },
-  'su-open': () => api('setup/open', {method: 'POST', body: {}}),
+  'su-open': b => api('setup/open', {method: 'POST', body: {what: b.dataset.what || ''}}),
   'su-path': async b => {
     const key = b.dataset.key, s = SU.st, x = {
-      models: ['Folder with the Whisper models', 'Each model has its own folder in it, with a file model.bin.', s.models.folder],
+      models: ['Folder with the speech models', 'Each model has its own folder in it: Whisper with a file model.bin, TinyASR in tinyasr.', s.models.folder],
       whisper: ['Python with faster-whisper', 'Choose python.exe (or its folder) when faster-whisper is already installed in another Python.', s.whisper.python],
       ffmpeg: ['Your ffmpeg', 'Choose the ffmpeg program or its folder.', s.ffmpeg.path],
       dict: ['Dictionary folder', 'The Cache folder of Anki Card Generator (Meaning-Ankidroid), with the *.sqlite3 files.', SU.dict?.folder || SU.dict?.guess]}[key];
@@ -101,7 +120,6 @@ Object.assign(ACT, {
     if (path === null) return;
     SU.st = await api('setup/path', {method: 'POST', body: {key, path}}); suDraw(); toast('Saved', 'ok');
     if (key === 'dict') { SU.dict = await api('dict/status'); suDraw(); W.marks.clear(); }
-    if (S.view === 'settings') drawSpeech();
   },
   'su-browse': async b => { const el = $('#supath'), r = await api('setup/pick', {method: 'POST', body: {key: b.dataset.key, current: el.value}}); if (r.path) el.value = r.path; }
 });

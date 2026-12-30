@@ -1,4 +1,7 @@
 /* Design tokens, reset, page layout */
+/* Atkinson Hyperlegible has a line through its zero: a small 7/50 then looks like 7/58 */
+@font-face{font-family:Digits;src:local('Segoe UI'),local('Helvetica Neue'),local('Roboto'),local('Arial');unicode-range:U+30-39}
+@font-face{font-family:Digits;font-weight:700;src:local('Segoe UI Bold'),local('Helvetica Neue Bold'),local('Roboto Bold'),local('Arial Bold');unicode-range:U+30-39}
 :root{
   --snow:#fafbfc; --paper:#ffffff; --panel:#f2f6f9; --mist:#e9eff4; --fill:#e9eff4; --fill-2:#dce6ed;
   --ink:#1d3342; --muted:#566b7a; --line:#e4ebf0; --glacier:#8fb6d0;
@@ -9,7 +12,7 @@
   /* charts and legends */
   --ch-ok:#6cb698; --ch-bad:#dd9089; --ch-one:#85b3d3; --ch-mid:#e6bf78; --ch-new:#cddce7; --ch-far:#d6e0e7;
   --display:'Bricolage Grotesque','Segoe UI',system-ui,sans-serif;
-  --body:'Atkinson Hyperlegible','Segoe UI',system-ui,-apple-system,Roboto,sans-serif;
+  --body:Digits,'Atkinson Hyperlegible','Segoe UI',system-ui,-apple-system,Roboto,sans-serif;
   --bar:56px; color-scheme:light;
 }
 html[data-theme=dark]{

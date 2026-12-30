@@ -41,7 +41,7 @@ def pick(req):
 
 @route("POST", r"/api/setup/open")
 def open_data(req):
-    return extras.open_data()
+    return extras.open_data(req.json().get("what"))
 
 
 @route("POST", r"/api/setup/icon")

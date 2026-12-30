@@ -1,7 +1,7 @@
 """Everything optional that can be downloaded, or that is already on the computer and only needs its place.
 
 Settings > Programs and folders shows status(). install() works through a queue in the background (one at a time):
-a package goes through pip into the Python that runs the app, a Whisper model into the models folder.
+a package goes through pip into the Python that runs the app, a speech model into the models folder.
 On the very first start the missing packages are installed by themselves (first()).
 """
 import os
@@ -18,8 +18,10 @@ from .config import DATA_DIR
 from .errors import ApiError
 
 NO_WINDOW = {"creationflags": 0x08000000} if os.name == "nt" else {}
-PACKAGES = {"edge": "edge-tts", "whisper": "faster-whisper", "ffmpeg": "imageio-ffmpeg"}       # imageio-ffmpeg brings the ffmpeg program with it
-MODELS = (("small", 484 * 10 ** 6), ("large-v3-turbo", 1620 * 10 ** 6), ("nb-whisper-medium", 3060 * 10 ** 6))      # offered, with their size
+PACKAGES = {"edge": "edge-tts", "whisper": "faster-whisper", "ffmpeg": "imageio-ffmpeg", "tiny": "wasmtime"}       # imageio-ffmpeg brings the ffmpeg program with it
+MODELS = (("tiny", 78 * 10 ** 6), ("base", 148 * 10 ** 6), ("small", 484 * 10 ** 6), ("medium", 1530 * 10 ** 6),
+          ("large-v3-turbo", 1620 * 10 ** 6), ("large-v3", 3090 * 10 ** 6), ("nb-whisper-medium", 3060 * 10 ** 6),
+          (speech.TINY, 114 * 10 ** 6))      # offered, with their size
 _LOCK = threading.RLock()
 JOB = {"items": [], "running": False}                   # an item: {id, state: waiting | running | done | failed | stopped, line, percent, error}
 _NOW = {}                                               # "p": the running process
@@ -45,8 +47,9 @@ def status():
                     "own": bool(settings.get("whisper_python"))},
         "ffmpeg": {"ok": bool(ffmpeg), "path": ffmpeg or "", "own": bool(settings.get("ffmpeg"))},
         "models": {"folder": str(folder), "own": bool(settings.get("models_folder")), "free": _free(folder),
-                   "list": [{"name": n, "size": s, "ok": n in models} for n, s in MODELS]
-                   + [{"name": n, "size": 0, "ok": True} for n in models if n not in known]},
+                   "list": [{"name": n, "size": s, "ok": n in models and (n != speech.TINY or speech.has_tiny()), "path": str(folder / n)} for n, s in MODELS]
+                   + [{"name": n, "size": 0, "ok": True, "path": str(folder / n)} for n in models if n not in known],
+                   "auto": speech.autos(), "knows": {k: list(v) for k, v in speech.KNOWS.items()}},
         "data": str(DATA_DIR),
         "icon": shortcut.places(),
         "job": job(),
@@ -69,7 +72,7 @@ def job():
 
 
 def install(ids):
-    """Add packages ("edge", "whisper", "ffmpeg") and models ("model:small") to the queue. An installed package is updated."""
+    """Add packages ("edge", "whisper", "ffmpeg", "tiny") and models ("model:small") to the queue. An installed package is updated."""
     sizes = dict(MODELS)
     for i in ids if isinstance(ids, list) and ids else [None]:
         if not isinstance(i, str) or i not in PACKAGES and i[6:] not in sizes or i not in PACKAGES and not i.startswith("model:"):
@@ -134,9 +137,10 @@ def _stream(cmd, item):
     return p.wait(), lines
 
 
-def _package(item):
-    name, py = PACKAGES[item["id"]], sys.executable
-    if item["id"] == "whisper":
+def _package(item, id_=""):
+    id_ = id_ or item["id"]
+    name, py = PACKAGES[id_], sys.executable
+    if id_ == "whisper":
         py = speech.python() or py                      # an update goes where the package is
         with speech._LOCK:
             speech._stop()                              # Windows cannot replace files that are in use
@@ -151,9 +155,9 @@ def _package(item):
                                "(python3 -m venv .venv) and start run.py with it.")
         raise RuntimeError(next((x for x in reversed(lines) if x.upper().startswith("ERROR")), lines[-1] if lines else "pip did not work."))
     _see_new_packages()
-    if item["id"] == "edge":
+    if id_ == "edge":
         tts.load_edge()
-    elif item["id"] == "whisper":
+    elif id_ == "whisper":
         speech._PY.clear()
 
 
@@ -172,7 +176,10 @@ def _see_new_packages():
 def _model(item):
     name = item["id"][6:]
     to, size = speech.folder() / name, dict(MODELS)[name]
-    if not speech.python():
+    if name == speech.TINY:
+        if not speech.has_tiny():
+            _package(item, "tiny")                      # one button: also what runs it
+    elif not speech.python():
         raise RuntimeError("Install speech recognition first.")
     to.mkdir(parents=True, exist_ok=True)
     with _LOCK:
@@ -190,7 +197,7 @@ def _model(item):
                     done += os.path.getsize(os.path.join(folder, f))
                 except OSError:
                     pass
-        item["percent"] = min(99, done * 100 // size)
+        item.update(percent=min(99, done * 100 // size), line="")
         reader.join(1)
     p.communicate()
     if not answer.get("ready"):
@@ -276,7 +283,7 @@ _PICKING = threading.Lock()
 
 def pick(key, current):
     """The folder (or file) window of the system. Returns {"path": ""} when it was closed."""
-    kind, title = {"ffmpeg": ("file", "Choose ffmpeg"), "whisper": ("file", "Choose python with faster-whisper"), "models": ("folder", "Choose the folder with the Whisper models"),
+    kind, title = {"ffmpeg": ("file", "Choose ffmpeg"), "whisper": ("file", "Choose python with faster-whisper"), "models": ("folder", "Choose the folder with the speech models"),
                    "dict": ("folder", "Choose the folder with the dictionaries")}.get(key, ("folder", "Choose a folder"))
     current = str(current or "")
     start = current if os.path.isdir(current) else os.path.dirname(current)
@@ -294,12 +301,15 @@ def pick(key, current):
     return {"path": os.path.normpath(path) if path else ""}
 
 
-def open_data():
+def open_data(what=""):
+    """The folder of the databases, or of the speech models."""
+    path = speech.folder() if what == "models" else DATA_DIR
     try:
+        path.mkdir(parents=True, exist_ok=True)
         if os.name == "nt":
-            os.startfile(str(DATA_DIR))
+            os.startfile(str(path))
         else:
-            subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(DATA_DIR)])
+            subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(path)])
     except OSError as e:
         raise ApiError(503, "The folder could not be opened: %s" % e)
     return {"ok": True}

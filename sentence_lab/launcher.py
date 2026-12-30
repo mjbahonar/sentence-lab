@@ -67,7 +67,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Sentence Lab - learn any language with sentences, in your browser")
     ap.add_argument("--port", type=int, default=DEFAULT_PORT, help="first port to try (default %(default)s)")
     ap.add_argument("--no-browser", action="store_true", help="do not open the browser automatically")
-    ap.add_argument("--get-model", metavar="NAME", help="download a Whisper model for Check my words (small, large-v3-turbo, nb-whisper-medium for Norwegian) and stop")
+    ap.add_argument("--get-model", metavar="NAME", help="download a speech model for Check my words (small, large-v3-turbo, nb-whisper-medium for Norwegian, tinyasr) and stop")
     ap.add_argument("--shortcut", action="store_true", help="Windows: put Sentence Lab with its icon in the Start menu and stop")
     args = ap.parse_args(argv)
     if args.shortcut:

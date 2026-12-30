@@ -322,6 +322,8 @@ pre.cmd{margin:6px 0;padding:9px 12px;border-radius:9px;background:var(--fill);f
 #saywave{position:absolute;left:0;top:0;width:100%;height:100%;color:var(--rorbu);opacity:0;pointer-events:none;transition:opacity .15s}
 #saywave.on{opacity:1}
 .ansrow{position:relative}
+.saypick button{display:inline-flex;align-items:center;gap:6px}
+.ansrow:has(#saywave.on) #ans,.ansrow:has(#saywave.on) #ans::placeholder{color:transparent}      /* the bars, not the text under them */
 .ansrow #saywave{right:52px;width:calc(100% - 52px);border-radius:10px;background:var(--fill)}
 .pbody>[hidden],.saymsg [hidden]{display:none!important}
 .saymsg{margin:0;font-size:14px;min-height:21px;max-width:60ch}
@@ -345,7 +347,15 @@ pre.cmd{margin:6px 0;padding:9px 12px;border-radius:9px;background:var(--fill);f
 /* Programs and folders (setup.js) */
 .surow{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line)}
 .setupbox>.surow:first-child{border-top:0}
-.surow.sub{padding:6px 0 6px 18px;border-top:0}
+.sumodels{margin:0 0 14px 18px}
+.sumodel{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}
+.sumodel .hint{overflow-wrap:anywhere}
+.suused{font-size:13px;font-weight:600;color:var(--fjord)}
+.suuse{border-top:1px solid var(--line);padding-top:12px}
+.sulangs{display:grid;grid-template-columns:minmax(90px,180px) minmax(0,420px);gap:8px 12px;align-items:center;margin-top:10px}
+.sulangs select{width:100%}
+.sulangs p.hint.subad{color:var(--rorbu);margin:4px 0 0}
+@media (max-width:640px){.sumodels{margin-left:0}.sulangs{grid-template-columns:minmax(0,1fr);gap:4px}.sulangs>div{margin-bottom:8px}}
 .sutext{flex:1;min-width:0}.sutext p{margin:3px 0 0}.sutext code{overflow-wrap:anywhere}
 .subtns{flex:none;gap:8px;justify-content:flex-end}
 .subad{color:var(--rorbu)}
@@ -354,3 +364,6 @@ pre.cmd{margin:6px 0;padding:9px 12px;border-radius:9px;background:var(--fill);f
 @keyframes sugo{from{margin-left:0}to{margin-left:70%}}
 @media (prefers-reduced-motion:reduce){.bar.go>i{animation:none}}
 @media (max-width:640px){.surow{flex-direction:column;gap:8px}.subtns{justify-content:flex-start}}
+.sumore{border-top:1px solid var(--line)}
+.sumore summary{padding:10px 0;cursor:pointer;font-weight:600;font-size:15px}
+.bymode td:nth-child(3),.bymode td:nth-child(4){white-space:nowrap;font-variant-numeric:tabular-nums}

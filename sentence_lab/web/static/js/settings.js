@@ -46,21 +46,14 @@ async function vSettings() {
      <div class="row" style="margin-top:10px"><button class="btn danger" data-act="progreset">Reset progress…</button></div></div></div>` : ''}
    <div class="card" style="margin-top:16px"><h3 class="kbd-tip">Keyboard shortcuts in practice</h3><div class="kbd-tip"><div class="row" style="gap:18px 28px"><span><kbd>Space</kbd> show answer</span><span><kbd>1</kbd> or <kbd>→</kbd> got it</span><span><kbd>2</kbd> or <kbd>←</kbd> not yet</span><span><kbd>R</kbd> replay the sentence</span><span><kbd>E</kbd> play the translation</span><span><kbd>S</kbd> star</span><span><kbd>H</kbd> hint</span><span><kbd>V</kbd> (or <kbd>Space</kbd> in the empty box) say the answer</span><span><kbd>P</kbd> shadow the sentence after the answer</span></div><p class="muted" style="margin:10px 0 0">In Shadowing: <kbd>Space</kbd> record or stop, <kbd>R</kbd> speaker, <kbd>M</kbd> your voice, <kbd>B</kbd> both, <kbd>L</kbd> loop, <kbd>K</kbd> check my words.</p></div>
      <p class="muted" style="margin-top:10px">Spaced repetition: a right answer moves a sentence up one box (reviews after 1, 3, 7, 14, 30 and 60 days). A wrong answer moves it down two boxes and brings it back in 10 minutes.</p></div>`;
-  putView(cols(fold('s-look', 'Appearance', look) + (langs ? fold('s-lang', 'Languages', langs) : '') + fold('s-voice', 'Voices', voice) + fold('s-speech', 'Speech recognition', '<div id="srset"><p class="hint muted">Looking for Whisper…</p></div>') + fold('s-goal', 'Daily goal', goal) + (LX.t === 'no' ? fold('s-dict', 'Dictionary', dict) : ''), rest));
-  drawSpeech(); suLoad().catch(() => {});
+  putView(cols(fold('s-look', 'Appearance', look) + (langs ? fold('s-lang', 'Languages', langs) : '') + fold('s-voice', 'Voices', voice) + fold('s-goal', 'Daily goal', goal) + (LX.t === 'no' ? fold('s-dict', 'Dictionary', dict) : ''), rest));
+  suLoad().catch(() => {});
 }
 
 
-/* the default Whisper model of every language in use; filled in later, because looking for Whisper can take a few seconds */
-async function drawSpeech() {
-  let d; try { d = await api('speech'); } catch (e) { d = null; }
-  const box = $('#srset'); if (!box) return;
-  if (!d || !d.package || !d.models.length) return void (box.innerHTML = '<p class="hint muted">Whisper checks what you say in Shadowing and Translate. It is not ready yet.</p><button class="btn sm" data-act="say-help">Get it</button>');
-  const langs = [...new Set([...LX.codes, ...S.dbs.flatMap(x => [x.target, x.translation])])].filter(Boolean), auto = l => d.auto[l] || d.auto[''], note = m => m.startsWith('nb-whisper-') ? m + ' (Norwegian only)' : m;
-  box.innerHTML = `<div class="fgrid"><p class="hint muted" style="margin:0">Which Whisper model hears you in each language. In Shadowing you can pick another one for a while.</p>
-    ${langs.map(l => { const own = d.models.includes(P.models[l]) ? P.models[l] : ''; return `<label class="f">${esc(LX.name(l))}<select data-chg="srmodel" data-l="${esc(l)}"><option value="">Automatic: ${esc(auto(l))}</option>${d.models.filter(m => l === 'no' || !m.startsWith('nb-whisper-') || m === own).map(m => `<option value="${esc(m)}" ${m === own ? 'selected' : ''}>${esc(note(m))}</option>`).join('')}</select></label>`; }).join('')}</div>`;
-}
-CHG.srmodel = el => { P.models = {...P.models, [el.dataset.l]: el.value}; delete shPicked[el.dataset.l]; savePrefs(); toast('Saved', 'ok'); };
+/* languages that get a default speech model: those in use, and the three TinyASR knows */
+const srLangs = () => [...new Set([...LX.codes, ...S.dbs.flatMap(x => [x.target, x.translation]), 'no', 'en', 'fa'])].filter(Boolean);
+CHG.srmodel = el => { P.models = {...P.models, [el.dataset.l]: el.value}; delete shPicked[el.dataset.l]; savePrefs(); suDraw(); toast('Saved', 'ok'); };
 
 /* what a voice says when it is tested; in other languages it reads a sentence of the database */
 const HELLO = {no: 'Hei! Jeg lærer norsk.', en: 'Hello! This is how I sound.'};

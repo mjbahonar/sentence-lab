@@ -97,7 +97,7 @@ You can change the column matching on the preview screen, choose another sheet, 
 
 | Mode | What happens |
 |---|---|
-| Listen | You hear the sentence and say or type what it means. |
+| Listen | You hear the sentence and say it again, or say or type what it means. |
 | Translate | You read the translation and say or type the sentence. |
 | Dictation | You hear the sentence and type what you heard. |
 | Read | You read the sentence and recall the meaning. |
@@ -109,9 +109,11 @@ Tick one or more modes; with several ticked, each sentence uses one of them at r
 
 **Show answer** reveals the sentence and its translation, each with its own play button. If you typed an answer, it is compared with the correct sentence and the differences are highlighted. You then mark the sentence **Got it** or **Not yet**. The time of every answer is stored.
 
+When an answer you typed, said or built is exactly right, a little confetti flies up, in every mode that can check it. In *Listen* that means the sentence itself, or word for word the translation. It does not appear when your computer is set to show less motion.
+
 ### Say your answer
 
-In **Translate** press the microphone (or `Space` in the empty box, `V` without a box) and say the sentence. It stops by itself when you are silent, and what you said is written down. Then **Show answer** marks every word: green right, amber nearly right, red wrong. **Your voice** plays the recording. *Listen* and *Dictation* have a microphone next to the box.
+In **Translate** press the microphone (or `Space` in the empty box, `V` without a box) and say the sentence. It stops by itself when you are silent, and what you said is written down. Then **Show answer** marks every word: green right, amber nearly right, red wrong. **Your voice** plays the recording. *Listen* and *Dictation* have a microphone next to the box. In *Listen*, choose under the box which language you speak: the sentence again, or its meaning.
 
 This uses Whisper on your own computer; [Check my words](#check-my-words) tells how to install it. Without Whisper the speech recognition of the browser is used (Chrome, Edge), which hears less well.
 
@@ -143,7 +145,9 @@ python run.py --get-model large-v3-turbo     1.6 GB, 2 to 3 seconds per check, h
 python run.py --get-model nb-whisper-medium  3 GB, only for Norwegian
 ```
 
-`nb-whisper-medium` is made by the National Library of Norway. When it is there, the app uses it for Norwegian and a general model for other languages. **Settings > Speech recognition** has a default model for each language; the list in Shadowing changes it until you close the page.
+[TinyASR](https://github.com/dkaraush/tinyasr), by Telegram, is a second, much smaller engine: 114 MB, for Norwegian, English and Persian, usually under a second per check. It needs no Whisper. Download `tinyasr` in **Settings > Programs and folders** (one button), or by hand: `pip install wasmtime`, then `python run.py --get-model tinyasr`. It hears clear speech well, but understands a strong foreign accent less than Whisper. That is why the app never picks it by itself when a Whisper model is there: choose it in **Settings > Programs and folders > Speech models**.
+
+`nb-whisper-medium` is made by the National Library of Norway. When it is there, the app uses it for Norwegian and a general model for other languages. **Settings > Programs and folders > Speech models** has a default model for each language; the list in Shadowing changes it until you close the page. **Programs and folders** shows for every model if it is downloaded, its folder and the languages it is used for, and under a checked sentence you see which model heard it.
 
 The times are from a laptop with a Core i7 processor. Loading the model takes 10 to 30 seconds the first time you open Shadowing. Models are kept in the `models/` folder of the app, or in the folder you choose; delete a folder there to remove a model.
 
@@ -310,6 +314,7 @@ sentence-lab/
     ├── shortcut.py             the icon in the Start menu and on the desktop
     ├── speech.py               Check my words: keeps the Whisper process
     ├── whisper_worker.py       that process (optional, needs faster-whisper)
+    ├── tiny_worker.py          the same with TinyASR (optional, needs wasmtime)
     ├── drill.py                MP3 drill: joins the clips to one file
     ├── launcher.py             free-port check, server start, browser opening
     └── web/
@@ -320,7 +325,7 @@ sentence-lab/
         │                       importing, practice, audio, anki, drill, words, speech, setup
         └── static/
             ├── index.html
-            ├── css/            base, components, views, responsive, layout, theme-calm
+            ├── css/            base, components, views, responsive, layout, theme-calm, theme-mac
             └── js/             util, state, lang, audio, ui, shell, audio_job, dashboard, practice_setup,
                                 practice_session, shadow_mic, shadow_words, shadow, practice_say, library, drill, anki, words, import, setup, settings, events, main
 ```

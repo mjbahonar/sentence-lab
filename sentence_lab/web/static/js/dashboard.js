@@ -38,8 +38,10 @@ async function vDashboard() {
     <div class="card"><h3>Answers in the last 30 days</h3>${barChart(d.daily)}<div class="legend"><span><i style="background:var(--ch-ok)"></i>Right</span><span><i style="background:var(--ch-bad)"></i>Wrong</span></div></div>
     <div class="card"><h3>Your progress</h3><div class="row" style="gap:24px;flex-wrap:nowrap">${donut([{l: 'Mastered', v: d.mastered, c: 'var(--ch-ok)'}, {l: 'Learning', v: d.learning, c: 'var(--ch-mid)'}, {l: 'New', v: d.new, c: 'var(--ch-new)'}])}
       <div class="feed" style="flex:1">${[['Mastered', d.mastered, 'var(--ch-ok)'], ['Learning', d.learning, 'var(--ch-mid)'], ['New', d.new, 'var(--ch-new)']].map(x => `<div class="it"><span class="dot" style="background:${x[2]}"></span><span style="flex:1">${x[0]}</span><b>${x[1]}</b></div>`).join('')}</div></div>
-      ${d.by_mode.length ? `<p class="muted" style="margin-top:10px">${d.by_mode.filter(m => modeNames[m.mode]).map(m => `${modeNames[m.mode]}: ${pct(m.ok, m.n)}% of ${m.n}`).join(' · ')}</p>` : ''}</div></section>`;
+      </div></section>`;
   const level = `<table class="tbl"><tbody>${lvRows}</tbody></table>`;
+  const modeRows = d.by_mode.filter(m => modeNames[m.mode]).sort((a, b) => b.n - a.n).map(m => `<tr><td>${modeNames[m.mode]}</td><td style="width:34%"><div class="bar ok"><i style="width:${pct(m.ok, m.n)}%"></i></div></td><td>${pct(m.ok, m.n)}%</td><td class="muted">${m.n} answer${m.n === 1 ? '' : 's'}</td></tr>`).join('');
+  const byMode = modeRows ? `<section class="card"><h3>By exercise</h3><table class="tbl bymode"><tbody>${modeRows}</tbody></table></section>` : '';
   const topic = `<div class="card"><h3>By topic</h3>${tagRows ? `<table class="tbl"><tbody>${tagRows}</tbody></table>` : '<p class="muted">Add tags to your sentences to see topics here.</p>'}</div>`;
   const hardest = `<div class="card"><h3>Hardest sentences</h3>${d.hardest.length ? `<div class="feed">${d.hardest.map(r => `<div class="it"><button class="icon-btn sm" data-play="${esc(r.norwegian)}" data-lang="${LX.t}" title="Play" aria-label="Play">${ic('volume', 16)}</button><div style="flex:1"><b ${tAttr()}>${esc(r.norwegian)}</b><div class="muted" ${sAttr()}>${esc(trOf(r))}</div></div><span class="pill due">${r.accuracy}%</span></div>`).join('')}</div>` : '<p class="muted">Nothing difficult yet. Sentences you often miss will appear here.</p>'}</div>`;
   const recent = `${d.recent.length ? `<div class="feed">${d.recent.map(r => `<div class="it"><span class="dot ${r.correct ? 'y' : 'n'}">${ic(r.correct ? 'check' : 'x', 13)}</span><span style="flex:1" ${tAttr()}>${esc(r.norwegian)}</span><span class="muted">${ago(r.ts)}</span></div>`).join('')}</div>` : '<p class="muted">Your answers will show up here.</p>'}`;
@@ -47,7 +49,7 @@ async function vDashboard() {
     <div class="row spread"><div>${LX.codes.map((l, i) => `<b>${d.audio[l]}</b>${i ? '' : ` of ${d.total}`} ${LX.name(l)}`).join(' · ')} ready</div>
     <div class="row"><button class="btn" data-act="audall">${ic('volume', 16)} Make audio…</button></div></div>`;
   $('#view').innerHTML = cols(fold('d-today', 'Daily goal', goal) + fold('d-level', 'By level', level) + fold('d-recent', 'Recent answers', recent) + fold('d-audio', 'Audio', audio, {open: false}),
-      `${hero}${stats}${charts}<section class="grid2">${topic}${hardest}</section>`);
+      `${hero}${stats}${charts}${byMode}<section class="grid2">${topic}${hardest}</section>`);
 }
 
 Object.assign(ACT, {

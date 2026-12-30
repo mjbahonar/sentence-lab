@@ -47,7 +47,7 @@ class SetupTest(AppCase):
         st, d = self.call("setup")
         self.assertEqual(st, 200)
         self.assertEqual(set(d), {"edge", "whisper", "ffmpeg", "models", "data", "icon", "job"})
-        self.assertEqual([m["name"] for m in d["models"]["list"]], ["small", "large-v3-turbo", "nb-whisper-medium"])
+        self.assertEqual([m["name"] for m in d["models"]["list"]], ["tiny", "base", "small", "medium", "large-v3-turbo", "large-v3", "nb-whisper-medium", "tinyasr"])
         self.assertEqual(d["data"], str(config.DATA_DIR))
 
     def test_packages(self):
@@ -72,6 +72,14 @@ class SetupTest(AppCase):
             st, r = self.post("install", items=["model:nb-whisper-medium"])
         self.assertEqual(st, 400)
         self.assertIn("free space", r["error"])
+
+    def test_tinyasr(self):
+        seen = []
+        with mock.patch.object(extras, "_stream", lambda cmd, item: seen.append(cmd[-1]) or (0, [])), \
+                mock.patch.object(speech, "TINY_WORKER", speech.WORKER), mock.patch.object(speech, "has_tiny", lambda: False):
+            self.post("install", items=["model:tinyasr"])
+            self.assertEqual(self.states(), {"model:tinyasr": ("failed", "no internet")})
+        self.assertEqual(seen, ["wasmtime"])            # one button: also the package that runs it
 
     def test_stop(self):
         real = extras._stream

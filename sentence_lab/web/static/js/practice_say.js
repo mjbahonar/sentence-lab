@@ -7,9 +7,19 @@
 const SAY = {state: 'idle', show: false, kind: null};        /* state: idle | ask | rec | check; show: open the answer when the text is there */
 const saySR = () => window.SpeechRecognition || window.webkitSpeechRecognition;
 const sayCan = () => micCan() || !!saySR();
-const sayLang = () => SES.cmode === 'listen' && LX.s ? LX.s : LX.t;
+/* Listen: the sentence again, or (P.sayMeaning) what it means. Whisper has to be told which language it hears: it writes
+   Norwegian down as English nonsense otherwise, and guessing goes wrong with short sentences and an accent. */
+const sayLang = () => SES.cmode === 'listen' && LX.s && P.sayMeaning ? LX.s : LX.t;
+const sayPick = () => !LX.s ? '' : `<div class="seg saypick" role="group" aria-label="Language you speak">${[['', LX.t, tName()], ['1', LX.s, sName()]].map(o => `<button class="${sayLang() === o[1] ? 'on' : ''}" aria-pressed="${sayLang() === o[1]}" data-act="say-lang" data-v="${o[0]}">${ic('mic', 14)} ${o[2]}</button>`).join('')}</div>`;
+function sayPicked(b) {
+  if (SAY.state !== 'idle' || SES.revealed) return;                       /* not while it listens or writes */
+  P.sayMeaning = !!b.dataset.v; savePrefs(); $('.saypick').outerHTML = sayPick();
+  SAY.kind = null;                                                        /* a model may know only one of the two languages */
+  if (P.say) sayKind().then(k => { if (k === 'whisper') shWarm(sayLang()); });
+  $('#ans')?.focus();
+}
 /* 'whisper' | 'browser' | 'none'; asked once, and again after the help was shown */
-const sayKind = () => SAY.kind = SAY.kind || api('speech').then(d => d.package && d.models.length && micCan(), () => false).then(w => w ? 'whisper' : saySR() ? 'browser' : 'none');
+const sayKind = () => { const l = sayLang(); return SAY.kind = SAY.kind || api('speech').then(d => d.package && d.models.some(m => !d.knows[m] || d.knows[m].includes(l)) && micCan(), () => false).then(w => w ? 'whisper' : saySR() ? 'browser' : 'none'); };
 
 /* called when a card with the button was drawn */
 async function sayReady() {
@@ -26,7 +36,7 @@ function sayState(st, msg) {
   $('#saywave').classList.toggle('on', on || st === 'check'); if (on || st === 'check') sayDraw();
   b.innerHTML = ic(on ? 'stop' : 'mic', big ? 28 : 20); b.title = on ? 'Stop' : 'Say your answer'; b.setAttribute('aria-label', b.title);
   const name = sayLang() === LX.t ? tName() : sName();
-  m.textContent = msg ?? (SES.heard ? 'Not what you said? Press the microphone and say it again.' : big ? `Press the microphone (or ${$('#ans') ? 'Space' : 'V'}) and say it in ${name}.` : '');
+  m.textContent = msg ?? (SES.heard ? `Not what you said? Press the microphone and say it again.${SH.by ? ` (Heard by ${SH.by === 'the browser' ? SH.by : suName(SH.by)})` : ''}` : big ? `Press the microphone (or ${$('#ans') ? 'Space' : 'V'}) and say it in ${name}.` : '');
 }
 /* bars that move with the voice, the newest next to the microphone. While Whisper is writing, and with the browser's own
    recognition (it gives no sound levels), a calm wave shows that something is going on. */
@@ -64,14 +74,14 @@ async function say() {
       SH.state = 'idle'; micLater();
       if (sound) {
         const show = SAY.show; sayState('check', 'Writing down what you said…'); SAY.show = show;
-        const slow = setTimeout(() => { if (here() && SAY.state === 'check') $('#saymsg').textContent = 'Still working. The first time Whisper needs up to 30 seconds…'; }, 5000);
+        const slow = setTimeout(() => { if (here() && SAY.state === 'check') $('#saymsg').textContent = 'Still working. The first time it needs up to 30 seconds…'; }, 5000);
         try { text = (await shAsk(sound, sound.from, sound.to, sayLang() === LX.t ? s.norwegian : s.english, sayLang())).trim(); } finally { clearTimeout(slow); }
       }
-    } else text = await sayBrowser(here);
+    } else { text = await sayBrowser(here); SH.by = 'the browser'; }
   } catch (e) { problem = MIC_ERR[e.name] || e.message; }
   if (!here()) return;
   SH.state = 'idle'; const show = SAY.show;
-  if (text) { SES.heard = text; SES.said = sound; const a = $('#ans'), h = $('#heard'); if (a) a.value = text; else h.textContent = text; }
+  if (text) { SES.heard = text; SES.heardIn = sayLang(); SES.said = sound; const a = $('#ans'), h = $('#heard'); if (a) a.value = text; else h.textContent = text; }
   sayState('idle', text ? undefined : problem || 'Nothing was heard. Check that the right microphone is chosen, then try again.');
   $('#saymsg').classList.toggle('w-extra', !text);
   if (show) { if (problem) toast(problem, 'bad'); reveal(); }                 /* asked for the answer meanwhile: also when nothing was heard */
@@ -90,7 +100,7 @@ function sayBrowser(here) {
 /* what was said, under the answer: {html, same} */
 function sayResult(s, mode) {
   const play = SES.said ? `<button class="btn sm ghost" data-act="say-play">${ic('play', 15)} Your voice</button>` : '';
-  if (mode === 'listen') return {same: false, html: `<div class="typed">You said: ${esc(SES.heard)} ${play}</div>`};
+  if (mode === 'listen' && SES.heardIn !== LX.t) { const same = sameMeaning(s, SES.heard); return {same, html: `<div class="typed">You said: ${esc(SES.heard)} ${play}${same ? '<div class="verdict">Exact match</div>' : ''}</div>`}; }
   const words = shDiff(SES.heard, s.norwegian), same = words.length > 0 && words.every(w => w.t === 'good');
   return {same, html: `<div class="typed saidbox"><div class="row" style="gap:8px">You said: ${play}</div>${shWordsHtml(words)}${same ? '<div class="verdict">All words right</div>' : ''}</div>`};
 }
@@ -110,4 +120,4 @@ function shClose() {
   shStop(); AU.stop(); $('#shadow')?.remove(); const box = $('.pbody'); if (!box) return;
   box.classList.remove('tight', 'shover'); [...box.children].forEach(x => { x.hidden = false; });
 }
-Object.assign(ACT, {say, 'say-help': () => { SAY.kind = null; return shHelp(); }, 'say-play': sayPlay, 'sh-open': shOpen, 'sh-close': shClose});
+Object.assign(ACT, {say, 'say-lang': sayPicked, 'say-help': () => { SAY.kind = null; return shHelp(); }, 'say-play': sayPlay, 'sh-open': shOpen, 'sh-close': shClose});
