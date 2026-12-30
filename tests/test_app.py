@@ -710,6 +710,11 @@ class AppTest(AppCase):
         finally:
             s.close()
 
+    def test_body_that_is_not_an_object(self):
+        for body in ([], "x", 3):
+            for path in ("anki/build", "words/anki", "progress/reset"):
+                self.assertEqual(self.call(path, "POST", body, db="Ord")[0], 400, (path, body))
+
 
 if __name__ == "__main__":
     unittest.main()

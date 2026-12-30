@@ -24,6 +24,9 @@ class Req:
                 self._json = json.loads(self.body.decode("utf-8")) if self.body else {}
             except ValueError:
                 raise ApiError(400, "Bad JSON")
+            if not isinstance(self._json, dict):
+                self._json = None
+                raise ApiError(400, "Bad JSON")
         return self._json
 
     def session(self, must_exist=True):

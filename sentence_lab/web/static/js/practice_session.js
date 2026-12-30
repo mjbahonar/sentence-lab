@@ -37,6 +37,7 @@ function orderTiles(s) {
   return {bank: mix, line: [], end: (s.norwegian.trim().match(/[.!?…؟。！？।]+$/) || [''])[0]};
 }
 function drawOrder() {
+  SES.hint = false; $('#hint').innerHTML = '';                              /* it was about the word before */
   const o = SES.order, chip = (x, act) => `<button class="otile" data-act="${act}" data-id="${x.id}" ${tAttr()}>${esc(x.t)}</button>`;
   $('#oline').innerHTML = (o.line.map(x => chip(x, 'ord-del')).join('') || '<span class="muted">Tap the words in the right order</span>') + (o.line.length && !o.bank.length ? `<span class="oend">${esc(o.end)}</span>` : '');
   $('#obank').innerHTML = o.bank.map(x => chip(x, 'ord-add')).join('');

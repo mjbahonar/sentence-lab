@@ -19,7 +19,7 @@ function sayPicked(b) {
   $('#ans')?.focus();
 }
 /* 'whisper' | 'browser' | 'none'; asked once, and again after the help was shown */
-const sayKind = () => { const l = sayLang(); return SAY.kind = SAY.kind || api('speech').then(d => d.package && d.models.some(m => !d.knows[m] || d.knows[m].includes(l)) && micCan(), () => false).then(w => w ? 'whisper' : saySR() ? 'browser' : 'none'); };
+const sayKind = () => { const l = sayLang(); return SAY.kind || api('speech').then(d => d.package && d.models.some(m => !d.knows[m] || d.knows[m].includes(l)) && micCan(), () => false).then(w => { const k = w ? 'whisper' : saySR() ? 'browser' : 'none'; if (l === sayLang()) SAY.kind = k; return k; }); };      /* not when the language was changed meanwhile */
 
 /* called when a card with the button was drawn */
 async function sayReady() {

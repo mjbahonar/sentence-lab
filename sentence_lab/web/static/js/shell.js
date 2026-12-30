@@ -30,6 +30,8 @@ async function route() {
   try { await ({dashboard: vDashboard, practice: vPractice, library: vLibrary, words: vWords, anki: vAnki, import: vImport, settings: vSettings})[S.view](); }
   catch (e) { if (n === PAGE) $('#view').innerHTML = `<div class="card empty"><h3>Something went wrong</h3><p class="muted">${esc(e.message)}</p><button class="btn" data-act="reload">Try again</button></div>`; }
 }
+/* the running session is no longer valid; Practice may have been opened while the server was busy: then draw it afresh */
+function dropSes() { shStop(); SES = null; if (S.view === 'practice') route(); }
 /* another database (or an older state of this one): nothing that was selected or being practised belongs to it */
 function leaveDb() { AU.stop(); shStop(); micOff(); SES = null; L.page = A.page = 1; L.all = A.all = false; L.sel.clear(); A.sel.clear(); A.pv = null; }
 async function refreshDbs() { const i = await api('info'); S.info = i; S.dbs = i.dbs; if (!S.dbs.find(d => d.name === S.db)) S.db = S.dbs[0]?.name || null; LS.set('db', S.db); }

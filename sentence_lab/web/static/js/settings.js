@@ -91,7 +91,7 @@ Object.assign(ACT, {
       <p class="hint muted" style="margin-top:10px">A backup is made first: Restore brings everything back.</p>`,
       actions: [{label: 'Cancel'}, {label: 'Reset progress', cls: 'danger', collect: el => ({words: $('#rwords', el).checked, stars: $('#rstars', el).checked})}]});
     if (!r) return;
-    const x = await api('progress/reset', {method: 'POST', body: r}); SES = null; W.marks.clear();
+    const x = await api('progress/reset', {method: 'POST', body: r}); dropSes(); W.marks.clear();
     toast(`Progress reset (${x.answers} answers removed). A backup was made first.`, 'ok'); vSettings();
   }
 });
@@ -111,7 +111,7 @@ Object.assign(CHG, {
     try {
       const r = await fetch('/api/import/progress?' + new URLSearchParams({db: S.db}), {method: 'POST', body: f}), j = await r.json();
       if (!r.ok) throw new Error(j.error);
-      SES = null; W.marks.clear();
+      dropSes(); W.marks.clear();
       await modal({title: 'Progress imported', body: `<p><b>${j.sentences}</b> sentences got their progress (${j.answers} new answers)${j.words ? `, ${j.words} words in My words` : ''}.</p>
         ${j.missing ? `<p class="muted">${j.missing} sentences of the file are not in this database, for example:</p><ul>${j.missing_examples.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}`, actions: [{label: 'OK', cls: 'primary'}]});
       vSettings();
